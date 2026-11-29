@@ -394,15 +394,35 @@ func _sprite(m, out: String):
 	src.fill(Color(0.2, 0.6, 1, 1))
 	var path = OS.get_user_data_dir() + "/be_shot_sprite.png"
 	src.save_png(path)
-	var id = m.create_custom(root.get_node("ItemService").characters[0].my_id)
+	var isvc = root.get_node("ItemService")
+	var id = m.create_custom(isvc.characters[0].my_id)
 	m.profiles[id].sprite = m.import_sprite(path, id, m.sprite_canvas("character", id), false)
+	var ranged = null
+	for w in isvc.weapons:
+		if w.type == 1 and w.tier == 0:
+			ranged = w
+			break
+	var wt = m.create_custom_weapon(ranged.weapon_id)
+	var wid = m.find_target("weapon", wt).weapon_id
+	m.weapon_families[wid].proj = m.import_sprite(path, wid + "_proj", m.sprite_canvas("proj", wid), true)
 	m.apply_all()
+	m.reregister_weapons()
+	if OS.get_environment("BE_SHOT_SPRITE") == "weapon":
+		yield(_sprite_page(m, out, wt, "weapon"), "completed")
+		return
+	yield(_sprite_page(m, out, id, "character"), "completed")
+
+
+func _sprite_page(m, out: String, id: String, kind: String):
 	var ui = load("res://mods-unpacked/Mojimoon-BroEditor/ui/editor_ui.tscn").instance()
 	ui.initial_id = id
 	root.add_child(ui)
+	if kind != "character":
+		ui.set_kind(kind)
+		ui._select(id)
 	ui._on_tab_pressed("overview")
 	for i in 6:
 		yield(self, "idle_frame")
 	var img = root.get_texture().get_data()
 	img.flip_y()
-	img.save_png(out + "/sprite_look.png")
+	img.save_png(out + "/sprite_look_" + kind + ".png")

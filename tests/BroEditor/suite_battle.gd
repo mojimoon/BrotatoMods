@@ -247,6 +247,20 @@ func test_151_sprites_in_battle() -> void:
 	_check(ctex in texs, "character sprite shown")
 	_check(itex in texs, "item sprite shown")
 	_check(not player.current_weapons.empty() and player.current_weapons[0].sprite.texture == wtex, "weapon sprite shown")
+	# 射弹：自定义远程武器的射弹换贴图，同一基底场景的原版射弹不受影响
+	var rbase = _family_from(0, 1)[0]
+	var rt = m.create_custom_weapon(rbase.weapon_id)
+	var rwid = m.find_target("weapon", rt).weapon_id
+	m.weapon_families[rwid].proj = m.import_sprite(path, rwid + "_proj", m.sprite_canvas("proj", rwid), true)
+	m.reregister_weapons()
+	var rst = m.find_target("weapon", rt).stats
+	var sargs = WeaponServiceSpawnProjectileArgs.new()
+	sargs.from_player_index = 0
+	var pr = WeaponService.spawn_projectile(player.global_position, rst, 0.0, player, sargs)
+	var vr = WeaponService.spawn_projectile(player.global_position, rbase.stats, 0.0, player, sargs)
+	yield(_frames(2), "completed")
+	_check(is_instance_valid(pr) and pr.get_node("Sprite").texture == m._sprite_texture(m.weapon_families[rwid], "proj"), "custom projectile sprite")
+	_check(is_instance_valid(vr) and vr != pr and vr.get_node("Sprite").texture != pr.get_node("Sprite").texture, "vanilla projectile keeps its sprite")
 	pd.save_run_state()
 	pd.load_game_file()
 	rd.resume_from_state(pd.saved_run_state)

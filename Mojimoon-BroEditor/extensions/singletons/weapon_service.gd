@@ -25,3 +25,13 @@ func init_burning_data(base_burning_data: BurningData, player_index: int, is_str
 	if g is BurningData and g.has_meta("be_srcs"):
 		load("res://mods-unpacked/Mojimoon-BroEditor/graph/burn_chance_effect.gd")._rescale(g, g.get_meta("be_srcs"))
 	return .init_burning_data(base_burning_data, player_index, is_structure, is_pet)
+
+
+# 自定义武器导入的射弹贴图：射弹实例第一次生成时换贴图（见 mod_main.skin_projectile）
+func spawn_projectile(pos: Vector2, weapon_stats: RangedWeaponStats, direction: float, from: Node, args: WeaponServiceSpawnProjectileArgs) -> Node:
+	var projectile = .spawn_projectile(pos, weapon_stats, direction, from, args)
+	if weapon_stats != null and weapon_stats.projectile_scene != null:
+		var m = Engine.get_main_loop().root.get_node_or_null("/root/ModLoader/Mojimoon-BroEditor")
+		if m != null:
+			m.skin_projectile(projectile, weapon_stats.projectile_scene)
+	return projectile

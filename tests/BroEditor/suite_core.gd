@@ -539,6 +539,46 @@ func test_103_sprites() -> void:
 	_check(wtex != null and wtex.get_size() == wc, "weapon sprite sized to base")
 	_eq(m.weapon_sprite(isvc.get_element_safe(isvc.weapons, "weapon_fist_1")), null, "vanilla weapon has none")
 	_eq(m.import_sprite("C:/nope/none.png", id, canvas, false), "", "bad path")
+	# 射弹贴图：只有远程武器有；复制的射弹场景独立成池、可按路径 load；换贴图只影响该实例
+	_check(not m.weapon_has_projectile(wid), "melee weapon has no projectile")
+	var rt = m.create_custom_weapon(_family_from(0, 1)[0].weapon_id)
+	var rw = m.find_target("weapon", rt)
+	var rwid = rw.weapon_id
+	_check(m.weapon_has_projectile(rwid), "ranged weapon has a projectile")
+	var base_scene = rw.stats.projectile_scene if rw.stats.projectile_scene != null else load(m.DEFAULT_PROJECTILE)
+	var pc = m.sprite_canvas("proj", rwid)
+	m.weapon_families[rwid].proj = m.import_sprite(path, rwid + "_proj", pc, true)
+	m.reregister_weapons()
+	rw = m.find_target("weapon", rt)
+	var ps = rw.stats.projectile_scene
+	_check(ps != null and ps != base_scene, "own projectile scene")
+	_check(load(ps.resource_path) == ps, "projectile scene loadable by path (resume)")
+	m.apply_all()
+	_eq(m.find_target("weapon", rt).stats.projectile_scene, ps, "same scene across re-registration")
+	var inst = ps.instance()
+	m.skin_projectile(inst, ps)
+	var ptex = inst.get_node("Sprite").texture
+	_check(ptex != null and ptex.get_size() == pc, "projectile sprite swapped, sized to base")
+	var ap = inst.get_node("AnimationPlayer")
+	for an in ap.get_animation_list():
+		var anim = ap.get_animation(an)
+		for t in anim.get_track_count():
+			if str(anim.track_get_path(t)) == "Sprite:texture":
+				_eq(anim.track_get_key_value(t, 0), ptex, "animation texture track swapped: " + an)
+	var van = base_scene.instance()
+	m.skin_projectile(van, base_scene)
+	_check(van.get_node("Sprite").texture != ptex, "vanilla projectile untouched")
+	var vap = van.get_node("AnimationPlayer")
+	for an in vap.get_animation_list():
+		var anim = vap.get_animation(an)
+		for t in anim.get_track_count():
+			if str(anim.track_get_path(t)) == "Sprite:texture":
+				_check(anim.track_get_key_value(t, 0) != ptex, "vanilla animation untouched: " + an)
+	inst.free()
+	van.free()
+	m.weapon_families[rwid].proj = ""
+	m.reregister_weapons()
+	_eq(m.find_target("weapon", rt).stats.projectile_scene, m.backup_value(_family_from(0, 1)[0], "stats").projectile_scene, "base projectile back")
 
 
 func test_101_categories() -> void:

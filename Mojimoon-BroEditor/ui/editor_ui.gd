@@ -1275,25 +1275,41 @@ func _look_section(left: Control) -> void:
 	var row = HBoxContainer.new()
 	row.add_constant_override("separation", 10)
 	cbox.add_child(row)
-	var defs = [["BE_PICK_BASE" + suffix, "_open_picker", ["base"]], ["BE_PICK_ICON", "_open_picker", ["icon"]], ["BE_IMPORT_ICON", "_on_import_icon", []], ["BE_IMPORT_SPRITE", "_on_import_icon", [true]]]
-	var tex = _mod._sprite_texture(_look_view())
-	if tex != null:
-		defs.push_back(["BE_CLEAR_SPRITE", "_on_clear_sprite", []])
+	var defs = [["BE_PICK_BASE" + suffix, "_open_picker", ["base"]], ["BE_PICK_ICON", "_open_picker", ["icon"]], ["BE_IMPORT_ICON", "_on_import_icon", []]]
+	_look_buttons(row, defs)
+	# 导入贴图（远程武器另有射弹贴图）：一行一种，已导入时附"恢复"按钮与预览
+	var fields = ["sprite"]
+	if _kind == "weapon" and _mod.weapon_has_projectile(_obj_key()):
+		fields.push_back("proj")
+	for f in fields:
+		var key = "SPRITE" if f == "sprite" else "PROJ"
+		var srow = row if f == "sprite" else HBoxContainer.new()
+		if f != "sprite":
+			srow.add_constant_override("separation", 10)
+			cbox.add_child(srow)
+		var tex = _mod._sprite_texture(_look_view(), f)
+		var sdefs = [["BE_IMPORT_" + key, "_on_import_icon", [f]]]
+		if tex != null:
+			sdefs.push_back(["BE_CLEAR_" + key, "_on_clear_sprite", [f]])
+		_look_buttons(srow, sdefs)
+		if tex != null:
+			var prev = TextureRect.new()
+			prev.texture = tex
+			prev.expand = true
+			prev.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			prev.rect_min_size = Vector2(48, 48)
+			prev.hint_tooltip = tr("BE_IMPORT_" + key)
+			srow.add_child(prev)
+	cbox.add_child(_desc(tr("BE_LOOK_DESC" + suffix)))
+	_id_row(cbox)
+
+
+func _look_buttons(row: HBoxContainer, defs: Array) -> void:
 	for d in defs:
 		var b = _button(tr(d[0]), FONT_SMALL)
 		_apply_action_style(b, C_TEXT_DIM if d[1] == "_on_clear_sprite" else C_CUSTOM)
 		b.connect("pressed", self, d[1], d[2])
 		row.add_child(b)
-	if tex != null:
-		var prev = TextureRect.new()
-		prev.texture = tex
-		prev.expand = true
-		prev.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		prev.rect_min_size = Vector2(48, 48)
-		prev.hint_tooltip = tr("BE_IMPORT_SPRITE")
-		row.add_child(prev)
-	cbox.add_child(_desc(tr("BE_LOOK_DESC" + suffix)))
-	_id_row(cbox)
 
 
 # 词条 / 类别：角色 = 偏好词条，道具 = 道具词条，武器 = 武器类别（全部等级）
@@ -4002,14 +4018,17 @@ func _on_char_weapons_picked(char_id: String, m) -> void:
 	_build_page()
 
 
-# 导入图片（同 BroLab）：系统文件对话框选择 png / jpg；sprite = 导入战斗贴图
-func _on_import_icon(sprite: bool = false) -> void:
+# 导入图片（同 BroLab）：系统文件对话框选择 png / jpg；field = "sprite" 导入战斗贴图，"proj" 导入射弹贴图
+func _on_import_icon(field: String = "") -> void:
 	var fd = FileDialog.new()
 	fd.mode = FileDialog.MODE_OPEN_FILE
 	fd.access = FileDialog.ACCESS_FILESYSTEM
 	fd.filters = PoolStringArray(["*.png ; PNG", "*.jpg, *.jpeg ; JPG", "*.webp ; WEBP"])
-	fd.window_title = tr("BE_IMPORT_SPRITE" if sprite else "BE_IMPORT_ICON")
-	fd.connect("file_selected", self, "_on_sprite_file_selected" if sprite else "_on_icon_file_selected")
+	fd.window_title = tr({"": "BE_IMPORT_ICON", "sprite": "BE_IMPORT_SPRITE", "proj": "BE_IMPORT_PROJ"}[field])
+	if field == "":
+		fd.connect("file_selected", self, "_on_icon_file_selected")
+	else:
+		fd.connect("file_selected", self, "_on_sprite_file_selected", [field])
 	fd.connect("popup_hide", fd, "queue_free")
 	add_child(fd)
 	fd.popup_centered(Vector2(1100, 720))
@@ -4028,21 +4047,22 @@ func _on_icon_file_selected(path: String) -> void:
 	_set_status(tr("BE_IMPORT_ICON_DONE"))
 
 
-func _on_sprite_file_selected(path: String) -> void:
+func _on_sprite_file_selected(path: String, field: String) -> void:
 	var key = _obj_key() if _kind == "weapon" else _id
-	var v = _mod.import_sprite(path, key, _mod.sprite_canvas(_kind, key), _kind == "weapon")
+	var proj = field == "proj"
+	var v = _mod.import_sprite(path, key + ("_proj" if proj else ""), _mod.sprite_canvas("proj" if proj else _kind, key), _kind == "weapon")
 	if v == "":
 		_set_status(tr("BE_IMPORT_ICON_FAILED"))
 		return
-	_look_p().sprite = v
+	_look_p()[field] = v
 	_reregister()
 	_changed()
 	_build_page()
-	_set_status(tr("BE_IMPORT_SPRITE_DONE"))
+	_set_status(tr("BE_IMPORT_PROJ_DONE" if proj else "BE_IMPORT_SPRITE_DONE"))
 
 
-func _on_clear_sprite() -> void:
-	_look_p().sprite = ""
+func _on_clear_sprite(field: String) -> void:
+	_look_p()[field] = ""
 	_reregister()
 	_changed()
 	_build_page()

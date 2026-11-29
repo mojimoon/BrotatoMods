@@ -359,7 +359,7 @@ static func normalize_set(s) -> Dictionary:
 
 # lock / lock_note / unlock 同 new_profile；no_curse / no_evolve = 不可被诅咒 / 不可被机械化（全部等级）
 static func new_family() -> Dictionary:
-	return {"custom": false, "base": "", "name": "", "icon": "", "sprite": "", "sets": null, "tiers": [], "num": 0,
+	return {"custom": false, "base": "", "name": "", "icon": "", "sprite": "", "proj": "", "sets": null, "tiers": [], "num": 0,
 		"lock": false, "lock_note": "", "unlock": {}, "no_curse": false, "no_evolve": false}
 
 
@@ -2290,7 +2290,7 @@ func _apply_weapons() -> void:
 			w.value = p.price
 		if not p.wstats.empty() or p.scaling is Array:
 			w.stats = weapon_stats_for(w, p)
-			_strip_cooldown_sprite(w)
+			_apply_sprite_stats(w)
 
 
 # 家族层面的名称、词条（全部等级）
@@ -3519,7 +3519,7 @@ func _register_custom_weapon(weapon_id: String, t: int) -> void:
 	w.icon = tpl.icon
 	if f.custom:
 		w.icon = custom_icon(weapon_id, f, "weapon")
-		_strip_cooldown_sprite(w)
+		_apply_sprite_stats(w)
 		w.name = f.name if f.name != "" else tr("BE_NEW_WEAPON")
 		_set_message(weapon_id.to_upper(), w.name)
 	w.upgrades_into = null
@@ -4367,8 +4367,12 @@ const APPEARANCE_SIZE = Vector2(150, 150)
 var _sprite_apps: Dictionary = {}	# "id|贴图" -> [ItemAppearanceData]（同一对象保持同一实例：原版移除道具外观按实例删除）
 
 
-# 导入的贴图要放进的画布大小：角色 / 道具为外观画布，武器为基底武器原贴图的大小
+# 导入的贴图要放进的画布大小：角色 / 道具为外观画布，武器为基底武器原贴图的大小，射弹（kind = "proj"）为基底射弹原贴图的大小
 func sprite_canvas(kind: String, key: String) -> Vector2:
+	if kind == "proj":
+		var ps = _base_proj_scene(key)
+		var ptex = _scene_sprite_texture(ps) if ps != null else null
+		return ptex.get_size() if ptex != null else Vector2(32, 32)
 	if kind == "weapon":
 		var f = weapon_families.get(key)
 		var tpl = _weapon_template(key, f.tiers[0]) if f != null and not f.tiers.empty() else null
@@ -4431,8 +4435,8 @@ func _load_sprite_file(name: String):
 	return tex
 
 
-func _sprite_texture(p: Dictionary):
-	var v = str(p.get("sprite", ""))
+func _sprite_texture(p: Dictionary, field: String = "sprite"):
+	var v = str(p.get(field, ""))
 	return _load_sprite_file(v.substr(5)) if v.begins_with("file:") else null
 
 
@@ -4467,14 +4471,88 @@ func weapon_sprite(w):
 	return _sprite_texture(f) if f != null and f.custom else null
 
 
-# 导入贴图的武器冷却时不再换成基底的冷却贴图
-func _strip_cooldown_sprite(w) -> void:
+# 导入贴图的武器冷却时不再换成基底的冷却贴图；导入射弹贴图的远程武器改用自己的射弹场景（见 _proj_scene）
+func _apply_sprite_stats(w) -> void:
 	var f = weapon_families.get(w.weapon_id)
-	if f == null or not f.custom or _sprite_texture(f) == null or w.stats == null:
+	if f == null or not f.custom or w.stats == null:
 		return
-	if "custom_on_cooldown_sprite" in w.stats and w.stats.custom_on_cooldown_sprite != null:
+	if _sprite_texture(f) != null and "custom_on_cooldown_sprite" in w.stats and w.stats.custom_on_cooldown_sprite != null:
 		w.stats = w.stats.duplicate()
 		w.stats.custom_on_cooldown_sprite = null
+	var ptex = _sprite_texture(f, "proj")
+	if ptex != null and "projectile_scene" in w.stats:
+		var base = w.stats.projectile_scene if w.stats.projectile_scene != null else load(DEFAULT_PROJECTILE)
+		if _proj_textures.has(base.get_instance_id()):
+			return
+		w.stats = w.stats.duplicate()
+		w.stats.projectile_scene = _proj_scene(base, f.proj, ptex)
+
+
+# ---------------- 射弹贴图 ----------------
+# 射弹按场景实例进对象池（WeaponService.spawn_projectile 以 projectile_scene.get_instance_id() 为池 id）：
+# 每个导入的射弹贴图复制一份基底射弹场景（内容相同，只是另一个池），这些射弹只属于该武器，
+# 生成后由 extensions/singletons/weapon_service.gd 调用 skin_projectile 换一次贴图。
+# 复制的场景带一个虚拟资源路径并常驻：读档时原版按路径 load 射弹场景，命中资源缓存
+const DEFAULT_PROJECTILE = "res://projectiles/bullet/bullet_projectile.tscn"
+var _proj_scenes: Dictionary = {}	# "基底场景路径|贴图" -> PackedScene
+var _proj_textures: Dictionary = {}	# 复制场景的 instance id -> 贴图
+
+
+func _proj_scene(base: PackedScene, file: String, tex: Texture) -> PackedScene:
+	var key = base.resource_path + "|" + file
+	if _proj_scenes.has(key):
+		return _proj_scenes[key]
+	var ps = base.duplicate()
+	ps.resource_path = ICON_DIR + file.substr(5).get_basename() + "@" + base.resource_path.get_file().get_basename() + ".tscn"
+	_proj_scenes[key] = ps
+	_proj_textures[ps.get_instance_id()] = tex
+	return ps
+
+
+# 自定义武器基底的射弹场景（近战武器返回 null；远程武器没写射弹场景时为原版默认子弹）
+func _base_proj_scene(wid: String):
+	var f = weapon_families.get(wid)
+	var tpl = _weapon_template(wid, f.tiers[0]) if f != null and not f.tiers.empty() else null
+	var st = backup_value(tpl, "stats") if tpl != null else null
+	if st == null or not "projectile_scene" in st:
+		return null
+	return st.projectile_scene if st.projectile_scene != null else load(DEFAULT_PROJECTILE)
+
+
+func weapon_has_projectile(wid: String) -> bool:
+	return _base_proj_scene(wid) != null
+
+
+# 射弹实例第一次生成时换上导入的贴图；动画里改 Sprite 贴图的轨道（如子弹的两帧闪烁）在本实例上改成同一张贴图
+func skin_projectile(projectile, scene) -> void:
+	if scene == null or not is_instance_valid(projectile) or projectile.has_meta("be_proj"):
+		return
+	var tex = _proj_textures.get(scene.get_instance_id())
+	if tex == null:
+		return
+	projectile.set_meta("be_proj", true)
+	var spr = projectile.get_node_or_null("Sprite")
+	if spr is Sprite:
+		spr.texture = tex
+	for ap in projectile.get_children():
+		if not ap is AnimationPlayer:
+			continue
+		for name in ap.get_animation_list():
+			var anim = ap.get_animation(name)
+			var copy = null
+			for t in anim.get_track_count():
+				if anim.track_get_type(t) != Animation.TYPE_VALUE or str(anim.track_get_path(t)) != "Sprite:texture":
+					continue
+				if copy == null:
+					copy = anim.duplicate()
+				for k in copy.track_get_key_count(t):
+					copy.track_set_key_value(t, k, tex)
+			if copy != null:
+				var playing = ap.is_playing() and ap.current_animation == name
+				ap.remove_animation(name)
+				var _e = ap.add_animation(name, copy)
+				if playing:
+					ap.play(name)
 
 
 func numbered_icon(tex: Texture, n: int) -> Texture:
