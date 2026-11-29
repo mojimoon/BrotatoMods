@@ -33,6 +33,10 @@ func _initialize() -> void:
 		yield(_formula(m, isvc, out), "completed")
 		quit()
 		return
+	if OS.get_environment("BE_SHOT_SPRITE") != "":
+		yield(_sprite(m, out), "completed")
+		quit()
+		return
 	if OS.get_environment("BE_SHOT_KINDS") != "":
 		yield(_kinds(m, out), "completed")
 		quit()
@@ -381,3 +385,24 @@ func _formula(m, isvc, out: String):
 	ui._on_tab_pressed("blueprint")
 	yield(_shot(ui, out + "/formula.png"), "completed")
 	ui.queue_free()
+
+
+# 外观区块：导入贴图后的按钮行与预览
+func _sprite(m, out: String):
+	var src = Image.new()
+	src.create(60, 60, false, Image.FORMAT_RGBA8)
+	src.fill(Color(0.2, 0.6, 1, 1))
+	var path = OS.get_user_data_dir() + "/be_shot_sprite.png"
+	src.save_png(path)
+	var id = m.create_custom(root.get_node("ItemService").characters[0].my_id)
+	m.profiles[id].sprite = m.import_sprite(path, id, m.sprite_canvas("character", id), false)
+	m.apply_all()
+	var ui = load("res://mods-unpacked/Mojimoon-BroEditor/ui/editor_ui.tscn").instance()
+	ui.initial_id = id
+	root.add_child(ui)
+	ui._on_tab_pressed("overview")
+	for i in 6:
+		yield(self, "idle_frame")
+	var img = root.get_texture().get_data()
+	img.flip_y()
+	img.save_png(out + "/sprite_look.png")

@@ -492,6 +492,55 @@ func test_100_icons() -> void:
 	_eq(m.import_icon("C:/nope/none.png", id), "", "bad path")
 
 
+# 导入贴图：角色 / 道具放进外观画布（只缩小），武器缩放到基底贴图大小；随分享码带上文件
+func test_103_sprites() -> void:
+	var id = m.create_custom(CH)
+	var src = Image.new()
+	src.create(40, 20, false, Image.FORMAT_RGBA8)
+	src.fill(Color(0, 1, 0, 1))
+	var path = OS.get_user_data_dir() + "/be_test_sprite.png"
+	src.save_png(path)
+	var canvas = m.sprite_canvas("character", id)
+	_eq(canvas, Vector2(150, 150), "character canvas")
+	var v = m.import_sprite(path, id, canvas, false)
+	_check(v.begins_with("file:"), "sprite imported")
+	m.profiles[id].sprite = v
+	m.apply_all()
+	var c = m.find_character(id)
+	_eq(c.item_appearances.size(), 1, "one appearance replaces the base ones")
+	var tex = c.item_appearances[0].sprite
+	_eq(tex.get_size(), Vector2(150, 150), "padded to canvas")
+	_check(c.item_appearances[0].is_character_appearance, "character appearance")
+	var im = tex.get_data()
+	im.lock()
+	_eq(im.get_pixel(75, 75), Color(0, 1, 0, 1), "centered, not upscaled (center)")
+	_eq(im.get_pixel(75, 40).a, 0.0, "not upscaled (outside)")
+	im.unlock()
+	_check(load(tex.resource_path) == tex, "load() by path hits the cache (resume)")
+	m.apply_all()
+	_check(m.find_character(id).item_appearances[0] == c.item_appearances[0], "same appearance instance across re-registration")
+	# 分享：贴图文件随分享码带上
+	var code = m.export_code(id)
+	var body = m.unpack(code.substr(m.SHARE_PREFIX.length()))
+	_check(JSON.print(body).find(v.substr(5)) >= 0, "sprite file in share code")
+	# 恢复基底
+	m.profiles[id].sprite = ""
+	m.apply_all()
+	_eq(m.find_character(id).item_appearances, m.find_character(CH).item_appearances, "base appearances back")
+	# 武器：缩放到基底贴图大小
+	var wt = m.create_custom_weapon(_family_from(0, 0)[0].weapon_id)
+	var wid = m.find_target("weapon", wt).weapon_id
+	var wc = m.sprite_canvas("weapon", wid)
+	_check(wc.x > 0 and wc != Vector2(64, 64), "weapon canvas from base sprite: " + str(wc))
+	var wv = m.import_sprite(path, wid, wc, true)
+	m.weapon_families[wid].sprite = wv
+	m.reregister_weapons()
+	var wtex = m.weapon_sprite(m.find_target("weapon", wt))
+	_check(wtex != null and wtex.get_size() == wc, "weapon sprite sized to base")
+	_eq(m.weapon_sprite(isvc.get_element_safe(isvc.weapons, "weapon_fist_1")), null, "vanilla weapon has none")
+	_eq(m.import_sprite("C:/nope/none.png", id, canvas, false), "", "bad path")
+
+
 func test_101_categories() -> void:
 	var cats = {}
 	for e in m.library():

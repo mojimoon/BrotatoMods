@@ -210,6 +210,55 @@ func test_150_resume_after_delete() -> void:
 	pd.reset_and_save_new_run_state()
 
 
+# 导入贴图：战斗中角色 / 道具外观与武器贴图替换；存档读档后外观仍是导入的贴图
+func test_151_sprites_in_battle() -> void:
+	var pd = tree.root.get_node("ProgressData")
+	var src = Image.new()
+	src.create(30, 30, false, Image.FORMAT_RGBA8)
+	src.fill(Color(0, 0, 1, 1))
+	var path = OS.get_user_data_dir() + "/be_test_sprite_b.png"
+	src.save_png(path)
+	var cid = m.create_custom(CH)
+	var iid = m.create_custom_item(_plain_item().my_id)
+	var wtier = m.create_custom_weapon(_family_from(0, 0)[0].weapon_id)
+	var wid = m.find_target("weapon", wtier).weapon_id
+	m.profiles[cid].sprite = m.import_sprite(path, cid, m.sprite_canvas("character", cid), false)
+	m.item_profiles[iid].sprite = m.import_sprite(path, iid, m.sprite_canvas("item", iid), false)
+	m.weapon_families[wid].sprite = m.import_sprite(path, wid, m.sprite_canvas("weapon", wid), true)
+	m.apply_all()
+	m.reregister_weapons()
+	var ctex = m.find_character(cid).item_appearances[0].sprite
+	var itex = m.find_target("item", iid).item_appearances[0].sprite
+	var wtex = m.weapon_sprite(m.find_target("weapon", wtier))
+	_setup_player(cid)
+	rd.players_data[0].items = []
+	rd.players_data[0].appearances = []
+	rd.add_character(m.find_character(cid), 0)
+	rd.add_item(m.find_target("item", iid), 0)
+	rd.add_weapon(m.find_target("weapon", wtier), 0)
+	rd.current_wave = 2
+	var _e = tree.change_scene("res://main.tscn")
+	yield(_frames(10), "completed")
+	var player = tree.current_scene._players[0]
+	player.disable_hurtbox()
+	var texs = []
+	for s in player._item_appearances:
+		texs.push_back(s.texture)
+	_check(ctex in texs, "character sprite shown")
+	_check(itex in texs, "item sprite shown")
+	_check(not player.current_weapons.empty() and player.current_weapons[0].sprite.texture == wtex, "weapon sprite shown")
+	pd.save_run_state()
+	pd.load_game_file()
+	rd.resume_from_state(pd.saved_run_state)
+	var after = []
+	for a in rd.players_data[0].appearances:
+		after.push_back(a.sprite)
+	_check(ctex in after and itex in after, "imported sprites restored after resume")
+	var _b = tree.change_scene(MenuData.character_selection_scene)
+	yield(_frames(4), "completed")
+	pd.reset_and_save_new_run_state()
+
+
 # "每帧检查"：对每个敌人持续检查（敌人生命低于 X% → 按属性几率 → 魅惑 N 秒）；燃烧的持续时间 / 扩散 / 伤害类型
 func test_87_tick_trigger_charm_ignite() -> void:
 	var GE = load(GraphEffectScript)

@@ -141,6 +141,7 @@ func _ready() -> void:
 	var dir: String = ModLoaderMod.get_unpacked_dir() + MOD_ID + "/extensions/"
 	ModLoaderMod.install_script_extension(dir + "ui/menus/shop/shop.gd")
 	ModLoaderMod.install_script_extension(dir + "ui/menus/shop/coop_shop.gd")
+	ModLoaderMod.install_script_extension(dir + "entities/units/player/player.gd")
 	_register_translations()
 	load_profiles()
 	runtime = load(RUNTIME_PATH).new()
@@ -221,6 +222,7 @@ static func new_profile() -> Dictionary:
 		"desc": "",
 		"base": "",
 		"icon": "",
+		"sprite": "",	# 自定义对象：导入的战斗贴图（"file:<文件名>"；"" = 同基底）
 		"effects": null,
 		"stats": {},
 		"weapons": null,
@@ -269,6 +271,7 @@ static func normalize_profile(p) -> Dictionary:
 	out.desc = clean_desc(str(out.desc))
 	out.base = str(out.base)
 	out.icon = str(out.icon)
+	out.sprite = str(out.sprite)
 	if not out.stats is Dictionary:
 		out.stats = {}
 	var stats = {}
@@ -356,7 +359,7 @@ static func normalize_set(s) -> Dictionary:
 
 # lock / lock_note / unlock 同 new_profile；no_curse / no_evolve = 不可被诅咒 / 不可被机械化（全部等级）
 static func new_family() -> Dictionary:
-	return {"custom": false, "base": "", "name": "", "icon": "", "sets": null, "tiers": [], "num": 0,
+	return {"custom": false, "base": "", "name": "", "icon": "", "sprite": "", "sets": null, "tiers": [], "num": 0,
 		"lock": false, "lock_note": "", "unlock": {}, "no_curse": false, "no_evolve": false}
 
 
@@ -2287,6 +2290,7 @@ func _apply_weapons() -> void:
 			w.value = p.price
 		if not p.wstats.empty() or p.scaling is Array:
 			w.stats = weapon_stats_for(w, p)
+			_strip_cooldown_sprite(w)
 
 
 # 家族层面的名称、词条（全部等级）
@@ -3090,7 +3094,7 @@ func _fill_custom(c, id: String, p: Dictionary) -> void:
 	c.name = p.name if p.name != "" else tr("BE_NEW_CHARACTER")
 	c.icon = custom_icon(id, p)
 	if base != null:
-		c.item_appearances = base.item_appearances
+		c.item_appearances = sprite_appearances(id, p, base.item_appearances, true)
 	c.effects = build_effects(id, p)
 	c.starting_weapons = _weapons_by_ids(p.weapons if p.weapons is Array else [])
 	if c.starting_weapons.empty():
@@ -3208,7 +3212,7 @@ func _register_custom_item(id: String) -> void:
 	# 原版"初始拥有"等效果文本按 tr(ID 大写) 显示名称
 	_set_message(id.to_upper(), it.name)
 	it.icon = custom_icon(id, p, "item")
-	it.item_appearances = base.item_appearances if base != null else []
+	it.item_appearances = sprite_appearances(id, p, base.item_appearances if base != null else [], false)
 	it.value = max(0, p.price)
 	if it.tier != max(0, p.tier):
 		_repool = true
@@ -3515,6 +3519,7 @@ func _register_custom_weapon(weapon_id: String, t: int) -> void:
 	w.icon = tpl.icon
 	if f.custom:
 		w.icon = custom_icon(weapon_id, f, "weapon")
+		_strip_cooldown_sprite(w)
 		w.name = f.name if f.name != "" else tr("BE_NEW_WEAPON")
 		_set_message(weapon_id.to_upper(), w.name)
 	w.upgrades_into = null
@@ -4353,6 +4358,123 @@ func import_icon(path: String, id: String) -> String:
 	if out.save_png(ICON_DIR + name) != OK:
 		return ""
 	return "file:" + name
+
+
+# ---------------- 导入贴图（战斗中的外观） ----------------
+# 角色 / 道具：替换基底的外观（item_appearances，150×150 画布，与土豆身体对齐）；武器：替换武器实例 Sprite 的贴图。
+# 贴图文件与图标同目录、同命名，分享时随档案一起打包（_ref_entries 收集 "file:" 字符串）。
+const APPEARANCE_SIZE = Vector2(150, 150)
+var _sprite_apps: Dictionary = {}	# "id|贴图" -> [ItemAppearanceData]（同一对象保持同一实例：原版移除道具外观按实例删除）
+
+
+# 导入的贴图要放进的画布大小：角色 / 道具为外观画布，武器为基底武器原贴图的大小
+func sprite_canvas(kind: String, key: String) -> Vector2:
+	if kind == "weapon":
+		var f = weapon_families.get(key)
+		var tpl = _weapon_template(key, f.tiers[0]) if f != null and not f.tiers.empty() else null
+		var tex = _scene_sprite_texture(tpl.scene) if tpl != null else null
+		return tex.get_size() if tex != null else Vector2(64, 64)
+	var p = profiles_of(kind).get(key)
+	var base = find_target(kind, p.base) if p != null else null
+	if base != null:
+		for a in base.item_appearances:
+			if a != null and a.sprite != null:
+				return a.sprite.get_size()
+	return APPEARANCE_SIZE
+
+
+static func _scene_sprite_texture(scene):
+	if scene == null:
+		return null
+	var inst = scene.instance()
+	var spr = inst.get_node_or_null("Sprite")
+	var tex = spr.texture if spr is Sprite else null
+	inst.free()
+	return tex
+
+
+# 导入贴图：保持比例放进画布（外观只缩小不放大，武器缩放到填满），居中；返回 "file:<文件名>"，失败返回 ""
+func import_sprite(path: String, id: String, canvas: Vector2, upscale: bool) -> String:
+	var img = Image.new()
+	if img.load(path) != OK:
+		return ""
+	img.convert(Image.FORMAT_RGBA8)
+	var w = int(max(1, canvas.x))
+	var h = int(max(1, canvas.y))
+	var s = min(float(w) / img.get_width(), float(h) / img.get_height())
+	if s < 1.0 or upscale and s > 1.0:
+		img.resize(int(clamp(round(img.get_width() * s), 1, w)), int(clamp(round(img.get_height() * s), 1, h)), Image.INTERPOLATE_BILINEAR if s < 1.0 else Image.INTERPOLATE_NEAREST)
+	var out = Image.new()
+	out.create(w, h, false, Image.FORMAT_RGBA8)
+	out.blit_rect(img, Rect2(Vector2.ZERO, img.get_size()), ((Vector2(w, h) - img.get_size()) / 2).floor())
+	var dir = Directory.new()
+	if not dir.dir_exists(ICON_DIR):
+		dir.make_dir_recursive(ICON_DIR)
+	var name = id + "_sprite_" + str(OS.get_unix_time()) + ".png"
+	if out.save_png(ICON_DIR + name) != OK:
+		return ""
+	return "file:" + name
+
+
+# 贴图纹理带上资源路径并常驻：读档时原版按 sprite.resource_path 重新 load 外观，命中资源缓存即可还原
+func _load_sprite_file(name: String):
+	var key = "sprite:" + name
+	if _icon_cache.has(key):
+		return _icon_cache[key]
+	var img = Image.new()
+	if not File.new().file_exists(ICON_DIR + name) or img.load(ICON_DIR + name) != OK:
+		return null
+	var tex = ImageTexture.new()
+	tex.create_from_image(img, Texture.FLAG_FILTER)
+	tex.resource_path = ICON_DIR + name
+	_icon_cache[key] = tex
+	return tex
+
+
+func _sprite_texture(p: Dictionary):
+	var v = str(p.get("sprite", ""))
+	return _load_sprite_file(v.substr(5)) if v.begins_with("file:") else null
+
+
+# 角色 / 道具的外观：有导入贴图时换成一个外观（沿用基底第一个外观的层级；角色的不占部位，不会被道具外观顶掉）
+func sprite_appearances(id: String, p: Dictionary, base_apps: Array, is_character: bool) -> Array:
+	var tex = _sprite_texture(p)
+	if tex == null:
+		return base_apps
+	var key = id + "|" + p.sprite
+	if _sprite_apps.has(key):
+		return _sprite_apps[key]
+	var tpl = null
+	for a in base_apps:
+		if a != null:
+			tpl = a
+			break
+	var a = load("res://items/global/item_appearance_data.gd").new()
+	a.sprite = tex
+	a.is_character_appearance = is_character or (tpl != null and tpl.is_character_appearance)
+	if tpl != null:
+		a.display_priority = tpl.display_priority
+		a.depth = tpl.depth
+		if not is_character:
+			a.position = tpl.position
+	_sprite_apps[key] = [a]
+	return _sprite_apps[key]
+
+
+# 武器的战斗贴图（extensions/entities/units/player/player.gd 在武器实例化后替换）；没有导入贴图返回 null
+func weapon_sprite(w):
+	var f = weapon_families.get(w.weapon_id) if w != null else null
+	return _sprite_texture(f) if f != null and f.custom else null
+
+
+# 导入贴图的武器冷却时不再换成基底的冷却贴图
+func _strip_cooldown_sprite(w) -> void:
+	var f = weapon_families.get(w.weapon_id)
+	if f == null or not f.custom or _sprite_texture(f) == null or w.stats == null:
+		return
+	if "custom_on_cooldown_sprite" in w.stats and w.stats.custom_on_cooldown_sprite != null:
+		w.stats = w.stats.duplicate()
+		w.stats.custom_on_cooldown_sprite = null
 
 
 func numbered_icon(tex: Texture, n: int) -> Texture:

@@ -25,7 +25,7 @@
 - **Effects**: add any effect from every vanilla character, item and weapon, then tweak its values; drag to reorder.
 - **Blueprint**: build your own effects as *trigger → condition → effect* node graphs — e.g. "own 3 items tagged X", "guarantee an item in the next shop", charm, spawn enemies.
 - **Characters**: starting state (materials, levels, crates, starting wave…), starting weapons and items, **GMO (character fusion)**, banned items and weapons.
-- **Create new** characters, items and weapons from any vanilla one, then DIY whatever you want. Choose an icon or import your own.
+- **Create new** characters, items and weapons from any vanilla one, then DIY whatever you want. Choose an icon or import your own, and import a sprite for the in-game look.
 - **Disable** characters, items and weapons.
 - **More and more new features**: **Lock groups** (lock characters, items and weapons as groups, or set unlock condition with blueprint), **Convenient starting weapons** (pick which characters can start with a weapon in the weapons tab), **Weapon classes** (edit or create your own classes and their bonuses) ...
 - **Share** with workshop is recommended, but you can also share with a code (one object, a whole tab, or everything), or by sending the object's file (see below).
@@ -55,7 +55,7 @@ Files are saved in `%APPDATA%\Brotato\Mojimoon-BroEditor\` (Windows), `~/Library
 
 - `profiles.json`: changes to vanilla characters, items and weapons, and the editor settings.
 - `custom\character\`, `custom\item\`, `custom\weapon\`: one `<id>.json` file per character, item or weapon you created. To share, send the files or a whole folder; the receiver puts them in the same folder and restarts the game.
-- `icons\`: imported icon images. Send them along with the file if your object uses one.
+- `icons\`: imported icon and sprite images. Send them along with the file if your object uses one.
 - `packs\`: packs downloaded from the Workshop, one `<id>.json` (plus its `<id>.png` thumbnail) each.
 - `uploads.json`: your Workshop uploads from this computer, used to delete them later.
 
@@ -74,7 +74,7 @@ Files are saved in `%APPDATA%\Brotato\Mojimoon-BroEditor\` (Windows), `~/Library
 [*][b]Effects[/b]: add any effect from every vanilla character, item and weapon, then tweak its values; drag to reorder.
 [*][b]Blueprint[/b]: build your own effects as *trigger → condition → effect* node graphs — e.g. "own 3 items tagged X", "guarantee an item in the next shop", charm, spawn enemies.
 [*][b]Characters[/b]: starting state (materials, levels, crates, starting wave…), starting weapons and items, [b]GMO (character fusion)[/b], banned items and weapons.
-[*][b]Create new[/b] characters, items and weapons from any vanilla one, then DIY whatever you want. Choose an icon or import your own.
+[*][b]Create new[/b] characters, items and weapons from any vanilla one, then DIY whatever you want. Choose an icon or import your own, and import a sprite for the in-game look.
 [*][b]Disable[/b] characters, items and weapons.
 [*][b]More and more new features[/b]: [b]Lock groups[/b] (lock characters, items and weapons as groups, or set unlock condition with blueprint), [b]Convenient starting weapons[/b] (pick which characters can start with a weapon in the weapons tab), [b]Weapon classes[/b] (edit or create your own classes and their bonuses) ...
 [*][b]Share[/b] with workshop is recommended, but you can also share with a code (one object, a whole tab, or everything), or by sending the object's file (see below).
@@ -109,7 +109,7 @@ Files are saved in [i]%APPDATA%\Brotato\Mojimoon-BroEditor\[/i] (Windows), [i]~/
 [list]
 [*][i]profiles.json[/i]: changes to vanilla characters, items and weapons, and the editor settings.
 [*][i]custom\character\[/i], [i]custom\item\[/i], [i]custom\weapon\[/i]: one [i]<id>.json[/i] file per character, item or weapon you created. To share, send the files or a whole folder; the receiver puts them in the same folder and restarts the game.
-[*][i]icons\[/i]: imported icon images. Send them along with the file if your object uses one.
+[*][i]icons\[/i]: imported icon and sprite images. Send them along with the file if your object uses one.
 [*][i]packs\[/i]: packs downloaded from the Workshop, one [i]<id>.json[/i] (plus its [i]<id>.png[/i] thumbnail) each.
 [*][i]uploads.json[/i]: your Workshop uploads from this computer, used to delete them later.
 [/list]
@@ -156,7 +156,7 @@ GitHub repo: [url=https://github.com/mojimoon/BrotatoMods]mojimoon/BrotatoMods[/
 - **效果**：从全部原版角色、道具、武器的效果库中任选添加并修改数值和参数，拖动调整顺序。
 - **蓝图**：用"触发 → 条件 → 效果"的节点图，组合出成千上万种效果，如"拥有 3 件某标签道具""下次商店必定出现某道具"、魅惑、生成敌人等。
 - **角色**：开局状态（材料、等级、箱子、起始波次……）、初始武器与道具、**GMO (角色融合)**、禁用道具与武器。
-- **新建**角色、道具、武器：以任意原版对象为基底，尽情 DIY。可选图标或导入图片。
+- **新建**角色、道具、武器：以任意原版对象为基底，尽情 DIY。可选图标或导入图片，也可导入战斗中的贴图。
 - **禁用**角色、道具和武器。
 - **越来越多的新特性**：**分组锁定**（把角色、道具、武器归为一组锁定，用蓝图设置解锁条件）、**便捷初始武器**（在武器页选择哪些角色可以该武器开局，智能判断等级）、**武器类别**（修改或自定义类别及加成）……
 - **分享**：建议使用工坊！但你也可以导入、导出分享码（当前项目 / 角色 / 道具 / 武器 / 全部），或以文件形式分享（见下）。
@@ -185,7 +185,7 @@ GitHub repo: [url=https://github.com/mojimoon/BrotatoMods]mojimoon/BrotatoMods[/
 
 - `profiles.json`：对原版角色、道具、武器的修改，以及编辑器设置。
 - `custom\character\`、`custom\item\`、`custom\weapon\`：每个新建的角色、道具、武器各一个 `<id>.json` 文件。分享时发送文件或整个文件夹，对方放进相同的文件夹后重启游戏即可。
-- `icons\`：导入的图标图片。如果对象用了导入的图标，一并发送。
+- `icons\`：导入的图标与贴图图片。如果对象用了导入的图标或贴图，一并发送。
 - `packs\`：从工坊下载的数据包，每个一个 `<id>.json`（及缩略图 `<id>.png`）。
 - `uploads.json`：本机在工坊上传的记录，用于之后删除。
 
@@ -204,7 +204,7 @@ GitHub repo: [url=https://github.com/mojimoon/BrotatoMods]mojimoon/BrotatoMods[/
 [*][b]效果[/b]：从全部原版角色、道具、武器的效果库中任选添加并修改数值和参数，拖动调整顺序。
 [*][b]蓝图[/b]：用"触发 → 条件 → 效果"的节点图，组合出成千上万种效果，如"拥有 3 件某标签道具""下次商店必定出现某道具"、魅惑、生成敌人等。
 [*][b]角色[/b]：开局状态（材料、等级、箱子、起始波次……）、初始武器与道具、[b]GMO (角色融合)[/b]、禁用道具与武器。
-[*][b]新建[/b]角色、道具、武器：以任意原版对象为基底，尽情 DIY。可选图标或导入图片。
+[*][b]新建[/b]角色、道具、武器：以任意原版对象为基底，尽情 DIY。可选图标或导入图片，也可导入战斗中的贴图。
 [*][b]禁用[/b]角色、道具和武器。
 [*][b]越来越多的新特性[/b]：[b]分组锁定[/b]（把角色、道具、武器归为一组锁定，用蓝图设置解锁条件）、[b]便捷初始武器[/b]（在武器页选择哪些角色可以该武器开局，智能判断等级）、[b]武器类别[/b]（修改或自定义类别及加成）……
 [*][b]分享[/b]：建议使用工坊！但你也可以导入、导出分享码（当前项目 / 角色 / 道具 / 武器 / 全部），或以文件形式分享（见下）。
@@ -237,7 +237,7 @@ GitHub repo: [url=https://github.com/mojimoon/BrotatoMods]mojimoon/BrotatoMods[/
 [list]
 [*][i]profiles.json[/i]：对原版角色、道具、武器的修改，以及编辑器设置。
 [*][i]custom\character\[/i]、[i]custom\item\[/i]、[i]custom\weapon\[/i]：每个新建的角色、道具、武器各一个 [i]<id>.json[/i] 文件。分享时发送文件或整个文件夹，对方放进相同的文件夹后重启游戏即可。
-[*][i]icons\[/i]：导入的图标图片。如果对象用了导入的图标，一并发送。
+[*][i]icons\[/i]：导入的图标与贴图图片。如果对象用了导入的图标或贴图，一并发送。
 [*][i]packs\[/i]：从工坊下载的数据包，每个一个 [i]<id>.json[/i]（及缩略图 [i]<id>.png[/i]）。
 [*][i]uploads.json[/i]：本机在工坊上传的记录，用于之后删除。
 [/list]

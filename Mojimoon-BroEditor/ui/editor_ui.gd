@@ -1268,18 +1268,30 @@ func _basic_section(left: Control) -> void:
 	box.add_child(_desc(tr("BE_DESCRIPTION_DESC_WEAPON" if _kind == "weapon" else "BE_DESCRIPTION_DESC")))
 
 
-# 自定义对象的外观：基底、图标、导入图片、ID
+# 自定义对象的外观：基底、图标、导入图片、导入贴图（战斗中的外观；已导入时显示预览与"恢复基底贴图"）、ID
 func _look_section(left: Control) -> void:
 	var suffix = "" if _kind == "character" else "_" + _kind.to_upper()
 	var cbox = _section(left, "BE_SEC_LOOK", C_CUSTOM)
 	var row = HBoxContainer.new()
 	row.add_constant_override("separation", 10)
 	cbox.add_child(row)
-	for d in [["BE_PICK_BASE" + suffix, "_open_picker", ["base"]], ["BE_PICK_ICON", "_open_picker", ["icon"]], ["BE_IMPORT_ICON", "_on_import_icon", []]]:
+	var defs = [["BE_PICK_BASE" + suffix, "_open_picker", ["base"]], ["BE_PICK_ICON", "_open_picker", ["icon"]], ["BE_IMPORT_ICON", "_on_import_icon", []], ["BE_IMPORT_SPRITE", "_on_import_icon", [true]]]
+	var tex = _mod._sprite_texture(_look_view())
+	if tex != null:
+		defs.push_back(["BE_CLEAR_SPRITE", "_on_clear_sprite", []])
+	for d in defs:
 		var b = _button(tr(d[0]), FONT_SMALL)
-		_apply_action_style(b, C_CUSTOM)
+		_apply_action_style(b, C_TEXT_DIM if d[1] == "_on_clear_sprite" else C_CUSTOM)
 		b.connect("pressed", self, d[1], d[2])
 		row.add_child(b)
+	if tex != null:
+		var prev = TextureRect.new()
+		prev.texture = tex
+		prev.expand = true
+		prev.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		prev.rect_min_size = Vector2(48, 48)
+		prev.hint_tooltip = tr("BE_IMPORT_SPRITE")
+		row.add_child(prev)
 	cbox.add_child(_desc(tr("BE_LOOK_DESC" + suffix)))
 	_id_row(cbox)
 
@@ -3990,14 +4002,14 @@ func _on_char_weapons_picked(char_id: String, m) -> void:
 	_build_page()
 
 
-# 导入图片（同 BroLab）：系统文件对话框选择 png / jpg
-func _on_import_icon() -> void:
+# 导入图片（同 BroLab）：系统文件对话框选择 png / jpg；sprite = 导入战斗贴图
+func _on_import_icon(sprite: bool = false) -> void:
 	var fd = FileDialog.new()
 	fd.mode = FileDialog.MODE_OPEN_FILE
 	fd.access = FileDialog.ACCESS_FILESYSTEM
 	fd.filters = PoolStringArray(["*.png ; PNG", "*.jpg, *.jpeg ; JPG", "*.webp ; WEBP"])
-	fd.window_title = tr("BE_IMPORT_ICON")
-	fd.connect("file_selected", self, "_on_icon_file_selected")
+	fd.window_title = tr("BE_IMPORT_SPRITE" if sprite else "BE_IMPORT_ICON")
+	fd.connect("file_selected", self, "_on_sprite_file_selected" if sprite else "_on_icon_file_selected")
 	fd.connect("popup_hide", fd, "queue_free")
 	add_child(fd)
 	fd.popup_centered(Vector2(1100, 720))
@@ -4014,6 +4026,26 @@ func _on_icon_file_selected(path: String) -> void:
 	_refresh_char_list()
 	_build_page()
 	_set_status(tr("BE_IMPORT_ICON_DONE"))
+
+
+func _on_sprite_file_selected(path: String) -> void:
+	var key = _obj_key() if _kind == "weapon" else _id
+	var v = _mod.import_sprite(path, key, _mod.sprite_canvas(_kind, key), _kind == "weapon")
+	if v == "":
+		_set_status(tr("BE_IMPORT_ICON_FAILED"))
+		return
+	_look_p().sprite = v
+	_reregister()
+	_changed()
+	_build_page()
+	_set_status(tr("BE_IMPORT_SPRITE_DONE"))
+
+
+func _on_clear_sprite() -> void:
+	_look_p().sprite = ""
+	_reregister()
+	_changed()
+	_build_page()
 
 
 func _on_weapons_original() -> void:
