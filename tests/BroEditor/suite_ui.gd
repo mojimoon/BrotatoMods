@@ -1568,6 +1568,28 @@ func test_195_share_tab() -> void:
 	var body = c.upload_body()
 	_check(body is Dictionary and body.kinds == ["item"] and body.n == 1 and body.has("thumb"), "upload body with default thumbnail")
 	_check(body is Dictionary and m.unpack(body.code.substr(m.ALL_PREFIX.length())).items.keys() == [iid], "code has only own edits")
+	# 导入的贴图：有贴图时显示"附带贴图"开关；关闭后分享码里没有贴图字段和图片
+	_check(not c._sprites_cb.visible, "no sprite option without sprites")
+	var src = Image.new()
+	src.create(20, 20, false, Image.FORMAT_RGBA8)
+	src.fill(Color(1, 0, 1, 1))
+	var spath = OS.get_user_data_dir() + "/be_test_cloud_sprite.png"
+	src.save_png(spath)
+	var sv = m.import_sprite(spath, iid, m.sprite_canvas("item", iid), false)
+	m.item_profiles[iid].sprite = sv
+	m.capture()
+	c._refresh_deps()
+	_check(c._sprites_cb.visible and c._sprites_cb.pressed and c._sprites_cb.text.find("1") >= 0, "sprite option shown: " + c._sprites_cb.text)
+	var sd = m.unpack(c.upload_body().code.substr(m.ALL_PREFIX.length()))
+	_check(sd.items[iid].get("sprite") == sv and sd.icons.has(sv.substr(5)), "sprite uploaded by default")
+	c._sprites_cb.pressed = false
+	sd = m.unpack(c.upload_body().code.substr(m.ALL_PREFIX.length()))
+	_check(not sd.items[iid].has("sprite") and not sd.get("icons", {}).has(sv.substr(5)), "sprite left out when unchecked")
+	_check(not c._uploads.sprites, "choice remembered")
+	c._sprites_cb.pressed = true
+	m.item_profiles[iid].sprite = ""
+	m.capture()
+	c._refresh_deps()
 	c.upload()
 	_eq(c._uploads.packs[0].id, "newpack222", "upload recorded")
 	c.set_page("mine")

@@ -523,6 +523,13 @@ func test_103_sprites() -> void:
 	var code = m.export_code(id)
 	var body = m.unpack(code.substr(m.SHARE_PREFIX.length()))
 	_check(JSON.print(body).find(v.substr(5)) >= 0, "sprite file in share code")
+	# 不附带贴图：去掉贴图字段与只被贴图用到的图片，图标保留
+	m.profiles[id].icon = m.import_icon(path, id)
+	var bd = m.bundle_data([["character", id]])
+	_eq(m.sprite_stats(bd)[0], 1, "one sprite counted")
+	m.strip_sprites(bd)
+	_check(not bd.profiles[id].has("sprite") and not bd.icons.has(v.substr(5)) and bd.icons.has(m.profiles[id].icon.substr(5)), "strip keeps the icon only")
+	m.profiles[id].icon = ""
 	# 恢复基底
 	m.profiles[id].sprite = ""
 	m.apply_all()

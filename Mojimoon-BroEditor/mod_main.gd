@@ -920,6 +920,52 @@ static func _strings_in(v, out: Array) -> void:
 			_strings_in(v[k], out)
 
 
+# 分享数据里导入的贴图（角色 / 道具的 sprite，武器家族的 sprite / proj）：[张数, 字节数]
+const SPRITE_FIELDS = ["sprite", "proj"]
+
+
+static func sprite_files(data: Dictionary) -> Dictionary:
+	var out = {}
+	for k in ["profiles", "items", "weapons", "families"]:
+		for id in data.get(k, {}):
+			var p = data[k][id]
+			for f in SPRITE_FIELDS:
+				if p is Dictionary and str(p.get(f, "")).begins_with("file:"):
+					out[str(p[f]).substr(5)] = true
+	return out
+
+
+static func sprite_stats(data: Dictionary) -> Array:
+	var n = 0
+	var bytes = 0
+	var icons = data.get("icons", {})
+	for name in sprite_files(data):
+		if icons.has(name):
+			n += 1
+			bytes += int(str(icons[name]).length() * 3 / 4)
+	return [n, bytes]
+
+
+# 不附带导入的贴图：去掉档案里的贴图字段（接收方用基底的外观），以及只被贴图引用的图片
+static func strip_sprites(data: Dictionary) -> void:
+	for k in ["profiles", "items", "weapons", "families"]:
+		for id in data.get(k, {}):
+			if data[k][id] is Dictionary:
+				for f in SPRITE_FIELDS:
+					data[k][id].erase(f)
+	if not data.get("icons") is Dictionary:
+		return
+	var icons = data.icons
+	data.erase("icons")
+	var strs = []
+	_strings_in(data, strs)
+	var keep = {}
+	for name in icons:
+		if "file:" + str(name) in strs:
+			keep[name] = icons[name]
+	data.icons = keep
+
+
 # 档案里的一个字符串指向的依赖：标签 / 图标直接写入 data，对象与套装返回待处理的 [种类, id]
 func _ref_entries(s: String, data: Dictionary, l: Dictionary) -> Array:
 	if l.tags.has(s):

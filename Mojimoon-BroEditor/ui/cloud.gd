@@ -55,11 +55,12 @@ var _desc := ""
 var _deps: Label
 var _sel_list: VBoxContainer	# 右栏：将要上传的内容（同查看弹窗）
 var _preview: TextureRect
-var _uploads := {"author": "", "packs": []}
+var _uploads := {"author": "", "packs": [], "sprites": true}	# sprites：上传时附带导入的贴图
 # 修改已上传的包：_edit = uploads 里的记录；_keep_thumb = 沿用服务端缩略图；_draft = 进入修改前的上传草稿
 var _edit := {}
 var _edit_author := ""
 var _edit_code := ""
+var _sprites_cb: CheckBox = null
 var _keep_thumb := false
 var _draft := {}
 
@@ -929,6 +930,10 @@ func _build_upload() -> void:
 	_refresh_preview()
 	_deps = ui._label("", ui.FONT_DESC, ui.C_TEXT_DIM)
 	right.add_child(_deps)
+	_sprites_cb = ui._checkbox("", ui.FONT_DESC)
+	_sprites_cb.pressed = bool(_uploads.sprites)
+	_sprites_cb.connect("toggled", self, "_on_sprites_toggled")
+	right.add_child(_sprites_cb)
 	var up = ui._button(ui.tr("BE_CLOUD_UPLOAD" if _edit.empty() else "BE_CLOUD_SAVE_EDIT"), ui.FONT_NORMAL)
 	ui._apply_action_style(up, ui.C_ACCENT_3)
 	up.connect("pressed", self, "upload")
@@ -975,11 +980,30 @@ func _on_desc(edit: TextEdit) -> void:
 	_desc = edit.text
 
 
+func _on_sprites_toggled(on: bool) -> void:
+	_uploads.sprites = on
+	_save_uploads()
+	_refresh_deps()
+
+
+# 要上传的数据：选中的对象及依赖；不附带贴图时去掉导入的贴图
+func _bundle() -> Dictionary:
+	var data = _mod.bundle_data(_sel, _mod.own)
+	if not _uploads.sprites:
+		BEMain.strip_sprites(data)
+	return data
+
+
 # 自动附带的依赖：套装、标签、未勾选但被引用到的自定义对象；右栏列出将要上传的全部内容
 func _refresh_deps() -> void:
 	if not is_instance_valid(_deps):
 		return
-	var data = _mod.bundle_data(_sel, _mod.own)
+	var full = _mod.bundle_data(_sel, _mod.own)
+	var data = _bundle()
+	if is_instance_valid(_sprites_cb):
+		var st = BEMain.sprite_stats(full)
+		_sprites_cb.text = ui.tr("BE_CLOUD_WITH_SPRITES").replace("{0}", str(st[0])).replace("{1}", str(int(ceil(st[1] / 1024.0))))
+		_sprites_cb.visible = st[0] > 0
 	if is_instance_valid(_sel_list):
 		for c in _sel_list.get_children():
 			_sel_list.remove_child(c)
@@ -1069,7 +1093,7 @@ func upload_body():
 			body.thumb = ""
 	if _sel.empty():
 		return body
-	var data = _mod.bundle_data(_sel, _mod.own)
+	var data = _bundle()
 	var code = BEMain.ALL_PREFIX + BEMain.pack(data)
 	if code.length() > MAX_CODE:
 		return "BE_CLOUD_TOO_LARGE"
@@ -1246,6 +1270,7 @@ func _load_uploads() -> void:
 	file.close()
 	if parsed.error == OK and parsed.result is Dictionary:
 		_uploads.author = str(parsed.result.get("author", ""))
+		_uploads.sprites = bool(parsed.result.get("sprites", true))
 		for p in parsed.result.get("packs", []):
 			if p is Dictionary and p.has("id") and p.has("token"):
 				_uploads.packs.push_back({"id": str(p.id), "token": str(p.token), "title": str(p.get("title", "")), "created": int(p.get("created", 0))})

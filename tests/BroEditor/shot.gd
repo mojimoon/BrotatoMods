@@ -426,3 +426,15 @@ func _sprite_page(m, out: String, id: String, kind: String):
 	var img = root.get_texture().get_data()
 	img.flip_y()
 	img.save_png(out + "/sprite_look_" + kind + ".png")
+	if kind == "character":
+		m.capture()
+		ui.set_kind("share")
+		var c = ui.share_view
+		c.set_page("upload")
+		c.pick("all")
+		c._on_title("Sprites")
+		for i in 6:
+			yield(self, "idle_frame")
+		var img2 = root.get_texture().get_data()
+		img2.flip_y()
+		img2.save_png(out + "/sprite_upload.png")
