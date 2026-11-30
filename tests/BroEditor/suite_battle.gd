@@ -247,6 +247,26 @@ func test_151_sprites_in_battle() -> void:
 	_check(ctex in texs, "character sprite shown")
 	_check(itex in texs, "item sprite shown")
 	_check(not player.current_weapons.empty() and player.current_weapons[0].sprite.texture == wtex, "weapon sprite shown")
+	# 攻击后原版换贴图的各种途径（冷却贴图、投掷贴图、动画轨道、碳弓的箭）都换回导入的贴图
+	var winst = player.current_weapons[0]
+	var other = load("res://items/characters/well_rounded/well_rounded_icon.png")
+	winst.update_sprite(other)
+	_eq(winst.sprite.texture, wtex, "update_sprite reverted to the imported sprite")
+	winst.sprite.texture = other
+	_eq(winst.sprite.texture, wtex, "direct texture change reverted")
+	var bow_base = isvc.get_element_safe(isvc.weapons, "weapon_carbon_bow_1")
+	if bow_base != null:
+		var bt = m.create_custom_weapon(bow_base.weapon_id)
+		var bwid = m.find_target("weapon", bt).weapon_id
+		m.weapon_families[bwid].sprite = m.import_sprite(path, bwid, m.sprite_canvas("weapon", bwid), true)
+		m.reregister_weapons()
+		var btex = m.weapon_sprite(m.find_target("weapon", bt))
+		player.add_weapon(m.find_target("weapon", bt), player.current_weapons.size())
+		var bow = player.current_weapons.back()
+		yield(_frames(2), "completed")
+		bow._show_next_arrow()
+		var _h = bow.take_next_projectile_stat()
+		_eq(bow.sprite.texture, btex, "carbon bow keeps the imported sprite after shooting")
 	# 射弹：自定义远程武器的射弹换贴图，同一基底场景的原版射弹不受影响
 	var rbase = _family_from(0, 1)[0]
 	var rt = m.create_custom_weapon(rbase.weapon_id)
