@@ -2265,6 +2265,8 @@ func _refresh_preview() -> void:
 		grid.add_child(_icon_tile(w.icon, ItemService.get_color_from_tier(w.tier), 60))
 	if v.ban_items.size() + v.ban_weapons.size() > 0:
 		_preview_text.add_child(_desc(tr("BE_PREVIEW_BANS").replace("{0}", str(v.ban_items.size())).replace("{1}", str(v.ban_weapons.size()))))
+	if v.unban_items.size() > 0:
+		_preview_text.add_child(_desc(tr("BE_UNBANNED").replace("{0}", str(v.unban_items.size()))))
 
 
 # 数量限制（原版字符串）：1 = 独特；大于 1 = 限制 (X)；不限 = ""
@@ -4256,26 +4258,43 @@ func _fill_bans() -> void:
 			b.connect("pressed", self, "_on_ban_toggle", [kind, id])
 			grid.add_child(b)
 		var title = tr("BE_BAN_ITEMS" if kind == "items" else "BE_BAN_WEAPONS").replace("{0}", str(banned.size()))
-		# 角色自带的（原版）禁用道具：灰框、不能在这里解除，排在本模组禁用的后面
+		# 角色自带的（原版）禁用道具：灰框，排在本模组禁用的后面；点击解除 / 恢复（解除的半透明）
 		if kind == "items":
+			var unban = _view().unban_items
 			var vanilla = 0
+			var unbanned = 0
 			for r in _mod.vanilla_banned_items(_mod.find_character(_id)):
 				if r.my_id in banned:
 					continue
 				var b = _res_button(r)
-				_set_icon_style(b, C_TEXT_DIM, 1)
-				b.modulate = Color(1, 1, 1, 0.6)
-				b.focus_mode = Control.FOCUS_NONE
+				_set_icon_style(b, C_TEXT_DIM, 2)
+				if r.my_id in unban:
+					b.modulate = Color(1, 1, 1, 0.35)
+					unbanned += 1
+				b.connect("pressed", self, "_on_unban_toggle", [r.my_id])
 				grid.add_child(b)
 				vanilla += 1
 			if vanilla > 0:
-				title += "  " + tr("BE_BAN_VANILLA").replace("{0}", str(vanilla))
+				title += "  " + tr("BE_BAN_VANILLA").replace("{0}", str(vanilla - unbanned))
+			if unbanned > 0:
+				title += "  " + tr("BE_UNBANNED").replace("{0}", str(unbanned))
 		_ban_grids[kind][1].text = title
 
 
 func _on_ban_toggle(kind: String, id: String) -> void:
 	var p = _p()
 	var list: Array = p.ban_items if kind == "items" else p.ban_weapons
+	if id in list:
+		list.erase(id)
+	else:
+		list.push_back(id)
+	_changed()
+	_fill_bans()
+
+
+# 解除 / 恢复角色自带的禁用道具
+func _on_unban_toggle(id: String) -> void:
+	var list: Array = _p().unban_items
 	if id in list:
 		list.erase(id)
 	else:

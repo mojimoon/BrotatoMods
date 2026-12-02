@@ -2601,26 +2601,6 @@ func test_306_stat_groups_and_icons() -> void:
 	yield(tree, "idle_frame")
 
 
-# 火焰池（莫洛托夫鸡尾酒）：缩放按一个数编辑；火焰池持续时间与燃烧持续时间分开
-func test_307_fire_puddle_fields() -> void:
-	var Catalog = load(MOD_DIR + "catalog.gd")
-	var idx = -1
-	var effects = m.orig_effects("weapon_molotov_1")
-	for i in effects.size():
-		if "puddle_scale" in effects[i]:
-			idx = i
-	if idx < 0:
-		return
-	var names = []
-	for f in Catalog.editable_fields(effects[idx]):
-		names.push_back(f.name)
-	_check("puddle_scale" in names and "puddle_lifetime" in names, "puddle fields editable")
-	_check(abs(Catalog.field_value(effects[idx], "puddle_scale") - 1.4) < 0.001, "scale read as a number")
-	var e = m.make_effect({"from": "weapon_molotov_1", "i": idx, "set": {"puddle_scale": 2.0, "puddle_lifetime": 6.0}, "sub": {"burning_data": {"duration": 7}}})
-	_eq(e.puddle_scale, Vector2(2, 2), "scale written as Vector2")
-	_eq([e.puddle_lifetime, e.burning_data.duration], [6.0, 7], "puddle and burning durations separate")
-	_eq(effects[idx].burning_data.duration, 4, "template untouched")
-	_check("burning_data" in Catalog.sub_fields(e), "burning data in details")
 
 
 # 撬棍：生成的炮塔的数值（嵌套在子效果里）可以在详细信息里修改

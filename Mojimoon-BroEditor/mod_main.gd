@@ -230,6 +230,7 @@ static func new_profile() -> Dictionary:
 		"fuse": [],	# 角色：融合的角色 id（开局获得它们的全部效果，同 GMO / cave-modtools）
 		"ban_items": [],
 		"ban_weapons": [],
+		"unban_items": [],	# 角色：解除角色自带（原版）的禁用道具（道具 id）
 		# 角色：升级时不出现的属性（原版 banned_upgrades，升级 id）、机械化选项里不出现的属性（banned_meca_stats）；null = 不修改
 		"ban_upgrades": null,
 		"ban_meca": null,
@@ -290,7 +291,7 @@ static func normalize_profile(p) -> Dictionary:
 				if not str(x) in ids:
 					ids.push_back(str(x))
 			out[k] = ids
-	for k in ["start_items", "ban_items", "ban_weapons", "fuse"]:
+	for k in ["start_items", "ban_items", "ban_weapons", "unban_items", "fuse"]:
 		if not out[k] is Array:
 			out[k] = []
 	var fuse = []
@@ -2164,7 +2165,7 @@ func _set_message(key: String, text: String) -> void:
 
 
 const BACKUP_FIELDS = {
-	"character": ["effects", "name", "starting_weapons", "wanted_tags", "banned_upgrades", "banned_meca_stats"],
+	"character": ["effects", "name", "starting_weapons", "wanted_tags", "banned_upgrades", "banned_meca_stats", "banned_item_groups", "banned_items"],
 	"item": ["effects", "name", "value", "tier", "max_nb", "tags", "replaced_by"],
 	"weapon": ["effects", "name", "value", "stats", "sets"],
 	"set": ["set_bonuses"],
@@ -2274,6 +2275,8 @@ func apply_all() -> void:
 			c.banned_upgrades = p.ban_upgrades.duplicate()
 		if p.ban_meca is Array:
 			c.banned_meca_stats = p.ban_meca.duplicate()
+		if not p.unban_items.empty():
+			_apply_unbans(c, p.unban_items)
 	_apply_fusion()
 	if apply_group_locks():
 		isvc.init_unlocked_pool()
@@ -3047,7 +3050,7 @@ func create_custom(base_id: String, suffix: String = "") -> String:
 		var bp = profiles.get(base_id)
 		if bp != null and bp.enabled:
 			# 基底已有档案：连同档案内容一起复制
-			for k in ["effects", "stats", "weapons", "start_items", "fuse", "ban_items", "ban_weapons", "ban_upgrades", "ban_meca", "wanted_tags", "desc"]:
+			for k in ["effects", "stats", "weapons", "start_items", "fuse", "ban_items", "ban_weapons", "unban_items", "ban_upgrades", "ban_meca", "wanted_tags", "desc"]:
 				p[k] = bp[k].duplicate(true) if bp[k] is Array or bp[k] is Dictionary else bp[k]
 		if p.effects == null:
 			p.effects = []
@@ -3424,7 +3427,7 @@ func _rename_res(d: Dictionary, old: String, new: String):
 func _replace_refs(old: String, new: String) -> void:
 	for id in profiles:
 		var p = profiles[id]
-		for k in ["weapons", "ban_items", "ban_weapons"]:
+		for k in ["weapons", "ban_items", "ban_weapons", "unban_items"]:
 			if p[k] is Array:
 				for i in p[k].size():
 					if str(p[k][i]) == old:
@@ -4074,22 +4077,49 @@ func character_bans(c) -> Dictionary:
 	return {"items": p.ban_items.duplicate(), "weapons": p.ban_weapons.duplicate()}
 
 
-# 原版（角色资源本身）的禁用道具：banned_item_groups（ItemService.item_groups）+ banned_items，只影响商店（非无尽波次）
+# 原版（角色资源本身，取备份里的原值）的禁用道具：banned_item_groups（ItemService.item_groups）+ banned_items，只影响商店（非无尽波次）
 func vanilla_banned_items(c) -> Array:
 	var isvc = _isvc()
 	if c == null or isvc == null:
 		return []
 	var ids = {}
-	for g in c.banned_item_groups:
+	for g in backup_value(c, "banned_item_groups"):
 		for id in isvc.item_groups.get(g, []):
 			ids[id] = true
-	for id in c.banned_items:
+	for id in backup_value(c, "banned_items"):
 		ids[id] = true
 	var out = []
 	for it in isvc.items:
 		if it != null and ids.has(it.my_id):
 			out.push_back(it)
 	return out
+
+
+# 解除角色自带的禁用：含被解除道具的禁用组展开成单个道具，其余组保留（组只用于禁用）
+func _apply_unbans(c, unban: Array) -> void:
+	var isvc = _isvc()
+	var groups = []
+	var items = []
+	for g in backup_value(c, "banned_item_groups"):
+		var members = isvc.item_groups.get(g, [])
+		var hit = false
+		for id in unban:
+			if id in members:
+				hit = true
+				break
+		if not hit:
+			groups.push_back(g)
+			continue
+		for id in members:
+			if not id in items:
+				items.push_back(id)
+	for id in backup_value(c, "banned_items"):
+		if not id in items:
+			items.push_back(id)
+	for id in unban:
+		items.erase(id)
+	c.banned_item_groups = groups
+	c.banned_items = items
 
 
 static func new_run_shop() -> Array:
