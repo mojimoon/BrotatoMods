@@ -1823,52 +1823,89 @@ func test_199_lock_and_evolve_ui() -> void:
 	yield(tree, "idle_frame")
 
 
-# 禁用页：角色自带（原版）的禁用道具灰框显示，点击解除 / 恢复（解除时含该道具的禁用组展开成单个道具，停用档案后还原）；
-# 角色档案的禁用供 BetterCodex 读取（character_bans）
-func test_331_vanilla_bans_unban_and_api() -> void:
+# 禁用页：道具禁用不区分来源（角色自带的直接算进列表与总数，可在选择器里改）；档案只存差异（ban_items / unban_items），
+# 解除时含该道具的禁用组展开成单个道具；"重置"恢复角色自带的（道具与两组属性）；停用档案后还原。character_bans 供 BetterCodex 读取
+func test_331_unified_bans_and_reset() -> void:
 	var c = null
 	for x in isvc.characters:
-		if not x.banned_item_groups.empty() and m.vanilla_banned_items(x).size() > 2:
+		if not x.banned_item_groups.empty() and not x.banned_upgrades.empty() and m.vanilla_banned_items(x).size() > 2:
 			c = x
 			break
+	if c == null:
+		for x in isvc.characters:
+			if not x.banned_item_groups.empty() and m.vanilla_banned_items(x).size() > 2:
+				c = x
+				break
 	_check(c != null, "a vanilla character with banned item groups")
 	if c == null:
 		return
 	var groups0 = c.banned_item_groups.duplicate()
 	var items0 = c.banned_items.duplicate()
-	var vanilla = m.vanilla_banned_items(c)
+	var vanilla = []
+	for it in m.vanilla_banned_items(c):
+		vanilla.push_back(it.my_id)
 	var ui = yield(_open_ui(c.my_id), "completed")
 	ui._on_tab_pressed("bans")
 	yield(tree, "idle_frame")
 	var grid = ui._ban_grids.items[0]
-	_eq(grid.get_child_count(), vanilla.size(), "vanilla bans listed")
-	_check(ui._ban_grids.items[1].text.find(str(vanilla.size())) >= 0, "title counts vanilla bans")
-	# 解除一个原版禁用（属于某个禁用组）
-	var target = null
-	for it in vanilla:
+	_eq(grid.get_child_count(), vanilla.size(), "built-in bans listed")
+	_check(ui._ban_grids.items[1].text.find(str(vanilla.size())) >= 0, "title counts built-in bans")
+	_eq(str(ui._item_ban_ids()), str(vanilla), "effective list = built-in")
+	# 点击图标解除一个原版禁用（属于某个禁用组）
+	var target = ""
+	for id in vanilla:
 		for g in groups0:
-			if it.my_id in isvc.item_groups.get(g, []):
-				target = it
-		if target != null:
+			if id in isvc.item_groups.get(g, []):
+				target = id
+		if target != "":
 			break
-	_check(target != null, "a group-banned item")
-	ui._on_unban_toggle(target.my_id)
-	_eq(m.profiles[c.my_id].unban_items, [target.my_id], "unban stored")
-	_eq(grid.get_child_count(), vanilla.size(), "unbanned item still listed")
+	ui._on_ban_toggle("items", target)
+	_eq(m.profiles[c.my_id].unban_items, [target], "unban stored as a diff")
+	_eq(grid.get_child_count(), vanilla.size() - 1, "unbanned item removed from the list")
 	m.apply_all()
-	_check(not _is_banned(c, target.my_id), "unbanned item allowed in shop")
+	_check(not _is_banned(c, target), "unbanned item allowed in shop")
 	var still = 0
-	for it in vanilla:
-		if it != target and _is_banned(c, it.my_id):
+	for id in vanilla:
+		if id != target and _is_banned(c, id):
 			still += 1
 	_eq(still, vanilla.size() - 1, "other built-in bans kept")
-	_eq(m.vanilla_banned_items(c).size(), vanilla.size(), "editor still sees the original list")
-	# 本模组禁用其中一个：只显示一次（红框）
-	ui._on_ban_toggle("items", vanilla[0].my_id if vanilla[0] != target else vanilla[1].my_id)
-	_eq(grid.get_child_count(), vanilla.size(), "profile ban of a vanilla-banned item shown once")
+	# 选择器：预选生效列表；确认后存差异
+	ui._open_picker("ban_items")
+	_eq(ui._picker.sel.size(), vanilla.size() - 1, "picker preselects effective list")
+	ui._picker.reset()
+	_eq(ui._picker.sel.size(), vanilla.size(), "picker reset = built-in list")
+	var extra = ""
+	for it in isvc.items:
+		if not it.my_id in vanilla:
+			extra = it.my_id
+			break
+	ui._picker.toggle(extra)
+	ui._picker.toggle(vanilla[0])
+	ui._picker.confirm()
+	_eq([m.profiles[c.my_id].ban_items, m.profiles[c.my_id].unban_items], [[extra], [vanilla[0]]], "picker result stored as diff")
+	_eq(ui._item_ban_ids().size(), vanilla.size(), "total count includes built-in")
+	# 清空 / 重置
+	ui._on_bans_clear("items")
+	_eq(ui._item_ban_ids().size(), 0, "clear removes built-in bans too")
+	ui._set_item_bans(ui._vanilla_ban_ids())
+	_eq([m.profiles[c.my_id].ban_items, m.profiles[c.my_id].unban_items], [[], []], "reset: no diff")
+	if not c.banned_upgrades.empty():
+		ui._on_stat_ban_set("ban_upgrades", "banned_upgrades", [])
+		_eq(m.profiles[c.my_id].ban_upgrades, [], "upgrade bans cleared")
+		ui._on_stat_ban_set("ban_upgrades", "banned_upgrades", null)
+		_eq(m.profiles[c.my_id].ban_upgrades, null, "upgrade bans reset")
+	ui._on_tab_pressed("bans")
+	yield(tree, "idle_frame")
+	var resets = 0
+	for b in _all_nodes(ui._page):
+		if b is Button and b.text == ui.tr("BE_RESET"):
+			resets += 1
+	_eq(resets, 1 + (1 if not c.banned_upgrades.empty() else 0) + (1 if not c.banned_meca_stats.empty() else 0), "reset buttons only where built-in bans exist")
 	ui._on_ban_toggle("weapons", isvc.weapons[0].weapon_id)
 	_eq(str(m.character_bans(c).weapons), str([isvc.weapons[0].weapon_id]), "character_bans API")
 	# 停用档案：原版禁用还原
+	ui._on_ban_toggle("items", target)
+	ui._on_ban_toggle("items", target)
 	m.profiles[c.my_id].enabled = false
 	m.apply_all()
 	_eq(str(m.character_bans(c)), str({"items": [], "weapons": []}), "disabled profile: no bans")

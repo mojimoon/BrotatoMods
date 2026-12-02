@@ -2263,10 +2263,9 @@ func _refresh_preview() -> void:
 	_preview_text.add_child(grid)
 	for w in ws:
 		grid.add_child(_icon_tile(w.icon, ItemService.get_color_from_tier(w.tier), 60))
-	if v.ban_items.size() + v.ban_weapons.size() > 0:
-		_preview_text.add_child(_desc(tr("BE_PREVIEW_BANS").replace("{0}", str(v.ban_items.size())).replace("{1}", str(v.ban_weapons.size()))))
-	if v.unban_items.size() > 0:
-		_preview_text.add_child(_desc(tr("BE_UNBANNED").replace("{0}", str(v.unban_items.size()))))
+	var n_items = _item_ban_ids().size()
+	if n_items + v.ban_weapons.size() > 0:
+		_preview_text.add_child(_desc(tr("BE_PREVIEW_BANS").replace("{0}", str(n_items)).replace("{1}", str(v.ban_weapons.size()))))
 
 
 # 数量限制（原版字符串）：1 = 独特；大于 1 = 限制 (X)；不限 = ""
@@ -4116,6 +4115,12 @@ func _build_bans() -> void:
 		_apply_action_style(clear, C_DANGER)
 		clear.connect("pressed", self, "_on_bans_clear", [kind])
 		row.add_child(clear)
+		# 重置：角色自带禁用时（只有道具：原版没有禁用武器的角色）
+		if kind == "items" and not _vanilla_ban_ids().empty():
+			var reset = _button(tr("BE_RESET"), FONT_DESC)
+			_apply_action_style(reset, C_DANGER)
+			reset.connect("pressed", self, "_set_item_bans", [_vanilla_ban_ids()])
+			row.add_child(reset)
 		var scroll = _scroll()
 		box.add_child(scroll)
 		var grid = _icon_grid(8)
@@ -4149,6 +4154,13 @@ func _build_stat_bans() -> void:
 		_apply_action_style(clear, C_DANGER)
 		clear.connect("pressed", self, "_on_stat_ban_set", [entry[0], entry[1], []])
 		row.add_child(clear)
+		var c0 = _character()
+		var orig = _mod.backup_value(c0, entry[1]) if c0 != null else null
+		if orig is Array and not orig.empty():
+			var reset = _button(tr("BE_RESET"), FONT_DESC)
+			_apply_action_style(reset, C_DANGER)
+			reset.connect("pressed", self, "_on_stat_ban_set", [entry[0], entry[1], null])
+			row.add_child(reset)
 		var grid = GridContainer.new()
 		grid.columns = 3
 		grid.add_constant_override("hseparation", 4)
@@ -4184,14 +4196,52 @@ func _on_stat_ban_toggle(pkey: String, field: String, id: String) -> void:
 	_on_stat_ban_set(pkey, field, list)
 
 
-func _on_stat_ban_set(pkey: String, field: String, list: Array) -> void:
-	_p()[pkey] = list.duplicate()
+# list = null：恢复角色原有的（档案不修改）
+func _on_stat_ban_set(pkey: String, _field: String, list) -> void:
+	_p()[pkey] = list.duplicate() if list is Array else null
 	_changed()
 	_build_page()
 
 
 func _ban_list(kind: String) -> Array:
-	return _view().ban_items if kind == "items" else _view().ban_weapons
+	return _item_ban_ids() if kind == "items" else _view().ban_weapons
+
+
+# 道具禁用不区分来源：生效的列表 = 角色自带的（原版，去掉 unban_items）+ 档案的 ban_items。
+# 档案里只存与原版的差异：ban_items = 额外禁用，unban_items = 解除的原版禁用
+func _vanilla_ban_ids() -> Array:
+	var out = []
+	if _kind == "character":
+		for it in _mod.vanilla_banned_items(_character()):
+			out.push_back(it.my_id)
+	return out
+
+
+func _item_ban_ids() -> Array:
+	var v = _view()
+	var out = []
+	for id in _vanilla_ban_ids():
+		if not id in v.unban_items:
+			out.push_back(id)
+	for id in v.ban_items:
+		if not id in out:
+			out.push_back(id)
+	return out
+
+
+func _set_item_bans(ids: Array) -> void:
+	var vanilla = _vanilla_ban_ids()
+	var p = _p()
+	p.ban_items = []
+	p.unban_items = []
+	for id in ids:
+		if not id in vanilla and not id in p.ban_items:
+			p.ban_items.push_back(id)
+	for id in vanilla:
+		if not id in ids:
+			p.unban_items.push_back(id)
+	_changed()
+	_fill_bans()
 
 
 func _ban_candidates(kind: String) -> Array:
@@ -4258,43 +4308,20 @@ func _fill_bans() -> void:
 			b.connect("pressed", self, "_on_ban_toggle", [kind, id])
 			grid.add_child(b)
 		var title = tr("BE_BAN_ITEMS" if kind == "items" else "BE_BAN_WEAPONS").replace("{0}", str(banned.size()))
-		# 角色自带的（原版）禁用道具：灰框，排在本模组禁用的后面；点击解除 / 恢复（解除的半透明）
-		if kind == "items":
-			var unban = _view().unban_items
-			var vanilla = 0
-			var unbanned = 0
-			for r in _mod.vanilla_banned_items(_mod.find_character(_id)):
-				if r.my_id in banned:
-					continue
-				var b = _res_button(r)
-				_set_icon_style(b, C_TEXT_DIM, 2)
-				if r.my_id in unban:
-					b.modulate = Color(1, 1, 1, 0.35)
-					unbanned += 1
-				b.connect("pressed", self, "_on_unban_toggle", [r.my_id])
-				grid.add_child(b)
-				vanilla += 1
-			if vanilla > 0:
-				title += "  " + tr("BE_BAN_VANILLA").replace("{0}", str(vanilla - unbanned))
-			if unbanned > 0:
-				title += "  " + tr("BE_UNBANNED").replace("{0}", str(unbanned))
 		_ban_grids[kind][1].text = title
 
 
 func _on_ban_toggle(kind: String, id: String) -> void:
+	if kind == "items":
+		var ids = _item_ban_ids()
+		if id in ids:
+			ids.erase(id)
+		else:
+			ids.push_back(id)
+		_set_item_bans(ids)
+		return
 	var p = _p()
-	var list: Array = p.ban_items if kind == "items" else p.ban_weapons
-	if id in list:
-		list.erase(id)
-	else:
-		list.push_back(id)
-	_changed()
-	_fill_bans()
-
-
-# 解除 / 恢复角色自带的禁用道具
-func _on_unban_toggle(id: String) -> void:
-	var list: Array = _p().unban_items
+	var list: Array = p.ban_weapons
 	if id in list:
 		list.erase(id)
 	else:
@@ -4306,7 +4333,8 @@ func _on_unban_toggle(id: String) -> void:
 func _on_bans_clear(kind: String) -> void:
 	var p = _p()
 	if kind == "items":
-		p.ban_items = []
+		_set_item_bans([])
+		return
 	else:
 		p.ban_weapons = []
 	_changed()
@@ -4336,7 +4364,9 @@ func _open_picker(mode: String) -> void:
 			opts.filters = ["tier", "type", "src", "tag"]
 		"ban_items":
 			opts.res = _ban_candidates("items")
-			opts.sel = v.ban_items.duplicate()
+			opts.sel = _item_ban_ids()
+			if not _vanilla_ban_ids().empty():
+				opts.reset = [self, "_vanilla_ban_ids"]
 			opts.filters = ["tier", "src", "tag"]
 			opts.shown_buttons = true
 			opts.color = C_DANGER
@@ -4437,7 +4467,7 @@ func _on_picker_done(sel: Array) -> void:
 			for id in sel:
 				p.start_items.push_back({"id": id, "n": 1, "cursed": false})
 		"ban_items":
-			p.ban_items = sel.duplicate()
+			_set_item_bans(sel)
 		"ban_weapons":
 			p.ban_weapons = sel.duplicate()
 		"fuse":
