@@ -16,6 +16,7 @@ const CSV_PATH = MOD_DIR + "translations/autoanthony.csv"
 const Generator = preload("res://mods-unpacked/Mojimoon-AutoAnthony/aa/generator.gd")
 const TriggerEffect = preload("res://mods-unpacked/Mojimoon-AutoAnthony/aa/trigger_effect.gd")
 const Catalog = preload("res://mods-unpacked/Mojimoon-AutoAnthony/aa/catalog.gd")
+const OnlineSync = preload("res://mods-unpacked/Mojimoon-AutoAnthony/aa/online_sync.gd")
 
 # ------------------------------------------------------------
 # 设置（弹窗配置，持久化到 JSON）
@@ -63,6 +64,12 @@ var triggers_dirty: bool = true
 var _groups_backup = null
 var _gen = null
 var _effect_registered := false
+# 本局的生成环境（各玩家角色、启用的套组、诅咒 / 进化开关、地图）：联机时随状态发给客户端，见 aa/online_sync.gd
+var active_env = null
+# 联机 mod BrotatoOnline 适配（未安装时不做任何事）
+var online = null
+# 客户端：已按房主内容重建时的签名
+var _host_sig = null
 
 
 func _init() -> void:
@@ -85,6 +92,10 @@ func _ready() -> void:
 	_register_translations()
 	_load_settings()
 	call_deferred("register_effect_script")
+	online = OnlineSync.new()
+	online.name = "OnlineSync"
+	online.setup(self)
+	add_child(online)
 
 
 # 存档反序列化按 get_id() 在 ItemService.effects 中查找效果脚本
@@ -350,6 +361,10 @@ func _run_sig() -> String:
 
 
 func prepare_selection() -> void:
+	if _online_client():
+		online.request_state()
+		apply_host_payload()
+		return
 	if _prepared_sig == _run_sig():
 		return
 	_prepared_sig = null
@@ -359,6 +374,8 @@ func prepare_selection() -> void:
 
 # 回到角色选择（换角色）：撤销提前生成的内容
 func cancel_selection() -> void:
+	if _online_client():
+		return
 	if _prepared_sig != null:
 		_prepared_sig = null
 		on_menu_reset()
@@ -428,6 +445,9 @@ func _sort_by_name(a, b) -> bool:
 # 难度确认、进入战斗前调用：生成并把已持有的角色 / 初始道具 / 初始武器换成生成版本
 func start_new_run() -> void:
 	register_effect_script()
+	if _online_client():
+		apply_host_payload()
+		return
 	# 选择武器界面已按相同设置提前生成：只把已持有的对象换成生成版本
 	if _prepared_sig != null and _prepared_sig == _run_sig() and active_state != null:
 		_prepared_sig = null
@@ -447,14 +467,23 @@ func start_new_run() -> void:
 
 # 回到主菜单 / 新开一局前
 func on_menu_reset() -> void:
+	# 联机客户端：本局内容只跟随房主（房主撤销时会广播），本地的 RunData.reset 不撤销
+	if _online_client():
+		return
 	_prepared_sig = null
 	restore()
 	active_state = null
+	active_env = null
+	if online != null:
+		online.publish()
 
 
 # 读档：按存档中的种子重建，并修复读档时丢失的触发条款
 func on_resume(state: Dictionary) -> void:
 	register_effect_script()
+	if _online_client():
+		apply_host_payload()
+		return
 	var aa = state.get("aa_state", null)
 	if aa == null or not aa is Dictionary:
 		restore()
@@ -512,22 +541,32 @@ func _unregister_low_weapons() -> void:
 
 # 读档前：存档里的补出低级武器要能按 ID 找到
 func pre_resume(state: Dictionary) -> void:
+	if _online_client():
+		return
 	var aa = state.get("aa_state", null)
 	if aa is Dictionary and aa.get("cfg") is Dictionary:
 		register_low_weapons(aa.cfg)
 
 
-func _activate(state: Dictionary) -> void:
+# env：联机客户端传入房主的生成环境（角色按房主的列表，不读本地 RunData）；其余情况为 null，按本地记录
+func _activate(state: Dictionary, env = null) -> void:
 	restore()
 	active_state = state.duplicate(true)
 	var isvc = _autoload("ItemService")
 	var rd = _autoload("RunData")
 	var chars = []
-	for pd in rd.players_data:
-		if pd.current_character != null:
-			var native = _find(isvc.characters, pd.current_character.my_id)
+	if env is Dictionary and env.get("chars") is Array:
+		for id in env.chars:
+			var native = _find(isvc.characters, str(id))
 			if native != null and not native in chars:
 				chars.push_back(native)
+	else:
+		for pd in rd.players_data:
+			if pd.current_character != null:
+				var native = _find(isvc.characters, pd.current_character.my_id)
+				if native != null and not native in chars:
+					chars.push_back(native)
+	active_env = env.duplicate(true) if env is Dictionary else _capture_env(chars)
 	var gen = Generator.new(state.cfg, int(state.seed))
 	# 本局玩家角色的初始道具（角色效果里的初始 / 诅咒初始道具，开局可选的道具，以及驯兽师的所有宠物）
 	# 本局不重组：初始道具与商店里的同 ID 道具一致，背包合并显示、存档（原版按 ID 缓存序列化）、独特限制都保持正确
@@ -619,7 +658,93 @@ func _activate(state: Dictionary) -> void:
 	if (bool(state.cfg.get("chaos", false)) or bool(state.cfg.get("tier_chaos", false)) or not _low_weapons.empty() or has_fossils()) and isvc.has_method("init_unlocked_pool"):
 		isvc.init_unlocked_pool()
 	triggers_dirty = true
+	if online != null:
+		online.publish()
 	ModLoaderLog.info("Activated seed %d: %d items, %d characters, %d weapons" % [int(state.seed), plan.items.size(), plan.characters.size(), plan.weapons.size()], MOD_ID)
+
+
+# ============================================================
+# 联机（BrotatoOnline）：客户端按房主的状态与环境重建本局内容，见 aa/online_sync.gd
+# ============================================================
+func _online_client() -> bool:
+	return online != null and online.is_client()
+
+
+# 生成依赖的本地环境：角色、启用的套组、诅咒 / 进化开关（1.2.0.5）、地图（水坑相关条件）
+func _capture_env(chars: Array) -> Dictionary:
+	var pd = _autoload("ProgressData")
+	var rd = _autoload("RunData")
+	var ids = []
+	for ch in chars:
+		ids.push_back(ch.my_id)
+	var env = {"chars": ids}
+	if pd != null:
+		env["updates"] = pd.active_update_data.duplicate()
+		if "active_dlc_stats" in pd:
+			env["dlc_stats"] = pd.active_dlc_stats.duplicate()
+	if rd != null:
+		env["zone"] = int(rd.current_zone)
+	return env
+
+
+func _push_env(env: Dictionary) -> Array:
+	var pd = _autoload("ProgressData")
+	var rd = _autoload("RunData")
+	var has_stats = "active_dlc_stats" in pd
+	var saved = [pd.active_update_data, pd.active_dlc_stats if has_stats else null, rd.current_zone]
+	if env.get("updates") is Array:
+		pd.active_update_data = env.updates.duplicate()
+	if has_stats and env.get("dlc_stats") is Array:
+		pd.active_dlc_stats = env.dlc_stats.duplicate()
+	if env.has("zone"):
+		rd.current_zone = int(env.zone)
+	return saved
+
+
+func _pop_env(saved: Array) -> void:
+	var pd = _autoload("ProgressData")
+	var rd = _autoload("RunData")
+	pd.active_update_data = saved[0]
+	if saved[1] != null:
+		pd.active_dlc_stats = saved[1]
+	rd.current_zone = saved[2]
+
+
+# 客户端：收到房主内容时、以及本地本该生成的时机（进入选择武器界面、开局、读档）调用；内容未变时不重复重建
+func apply_host_payload() -> void:
+	if online == null or not online.has_host_payload:
+		return
+	_prepared_sig = null
+	var p = online.host_payload
+	var state = p.get("state") if p is Dictionary else null
+	if not state is Dictionary or not state.get("cfg") is Dictionary:
+		_host_sig = null
+		if active_state != null:
+			restore()
+			active_state = null
+			active_env = null
+		return
+	var env = p.get("env") if p.get("env") is Dictionary else {}
+	var sig = JSON.print([state.get("seed"), state.cfg, env])
+	if sig == _host_sig and active_state != null:
+		return
+	register_effect_script()
+	var owned = _collect_owned()
+	var saved = _push_env(env)
+	_activate(state, env)
+	_pop_env(saved)
+	_materialize_owned(owned)
+	_host_sig = sig
+
+
+# 客户端离开联机：撤销按房主内容重建的资源（之后回到主菜单 / 单人游戏按本地设置）
+func leave_host_content() -> void:
+	_host_sig = null
+	_prepared_sig = null
+	if active_state != null:
+		restore()
+		active_state = null
+		active_env = null
 
 
 # 原版的"道具组"（角色整组禁用）与角色的禁用道具都按道具 ID 写死。重组后：

@@ -29,7 +29,7 @@ On the character, weapon or difficulty selection screen, click **Auto-Anthony** 
 - **Fair values**: every effect is priced in materials, fitted on the original items; weapons are priced by their equivalent DPS. Every item is worth its price.
 - **Feels like Brotato**: stat lines, downsides, special effects and weapon stats all follow the originals of the same rarity; key stats and the tags your character wants are always available.
 - **Reassemble weapons**: new effects, or completely new stats, scaling and classes, with optional lower-tier versions and any starting weapon.
-- **Easy to use and compatible**: the seed is saved with your run, cursed items work as usual, items from other mods are untouched.
+- **Easy to use and compatible**: the seed is saved with your run, cursed items work as usual, items from other mods are untouched; in online co-op with BrotatoOnline everyone gets the host's items.
 - **Full language support**: English, Français, 简体中文, 日本語, 한국어, 繁體中文, Русский, Polski, Español, Português, Deutsch, Türkçe, Italiano.
 
 ### Options
@@ -88,7 +88,7 @@ On the character, weapon or difficulty selection screen, click [b]Auto-Anthony[/
 [*][b]Fair values[/b]: every effect is priced in materials, fitted on the original items; weapons are priced by their equivalent DPS. Every item is worth its price.
 [*][b]Feels like Brotato[/b]: stat lines, downsides, special effects and weapon stats all follow the originals of the same rarity; key stats and the tags your character wants are always available.
 [*][b]Reassemble weapons[/b]: new effects, or completely new stats, scaling and classes, with optional lower-tier versions and any starting weapon.
-[*][b]Easy to use and compatible[/b]: the seed is saved with your run, cursed items work as usual, items from other mods are untouched.
+[*][b]Easy to use and compatible[/b]: the seed is saved with your run, cursed items work as usual, items from other mods are untouched; in online co-op with BrotatoOnline everyone gets the host's items.
 [*][b]Full language support[/b]: English, Français, 简体中文, 日本語, 한국어, 繁體中文, Русский, Polski, Español, Português, Deutsch, Türkçe, Italiano.
 [/list]
 
@@ -161,7 +161,7 @@ GitHub repo: [url=https://github.com/mojimoon/BrotatoMods]mojimoon/BrotatoMods[/
 - **公平的数值**：每种效果都按材料计价，由原版道具拟合；武器按等效 DPS 计价。每件道具都值它的价格。
 - **还是土豆兄弟的味道**：属性行数、代价、特殊效果、武器属性都跟随原版同稀有度；关键属性和角色想要的词条都保证存在。
 - **重组武器**：换用新的效果，或者全新的属性、加成和武器类别；还可以补全低级武器、开局任选武器。
-- **易用又兼容**：种子随存档保存；诅咒道具照常生效；其他 mod 添加的道具不受影响。
+- **易用又兼容**：种子随存档保存；诅咒道具照常生效；其他 mod 添加的道具不受影响；用 BrotatoOnline 联机时所有玩家使用房主的道具。
 - **全语言支持**：English、Français、简体中文、日本語、한국어、繁體中文、Русский、Polski、Español、Português、Deutsch、Türkçe、Italiano。
 
 ### 选项说明
@@ -218,7 +218,7 @@ GitHub repo: [url=https://github.com/mojimoon/BrotatoMods]mojimoon/BrotatoMods[/
 [*][b]公平的数值[/b]：每种效果都按材料计价，由原版道具拟合；武器按等效 DPS 计价。每件道具都值它的价格。
 [*][b]还是土豆兄弟的味道[/b]：属性行数、代价、特殊效果、武器属性都跟随原版同稀有度；关键属性和角色想要的词条都保证存在。
 [*][b]重组武器[/b]：换用新的效果，或者全新的属性、加成和武器类别；还可以补全低级武器、开局任选武器。
-[*][b]易用又兼容[/b]：种子随存档保存；诅咒道具照常生效；其他 mod 添加的道具不受影响。
+[*][b]易用又兼容[/b]：种子随存档保存；诅咒道具照常生效；其他 mod 添加的道具不受影响；用 BrotatoOnline 联机时所有玩家使用房主的道具。
 [*][b]全语言支持[/b]：English、Français、简体中文、日本語、한국어、繁體中文、Русский、Polski、Español、Português、Deutsch、Türkçe、Italiano。
 [/list]
 

@@ -152,6 +152,11 @@ func _build_ui() -> void:
 	panel.add_child(root)
 
 	_build_header(root)
+	# 联机（BrotatoOnline）客户端：本局内容按房主的设置生成
+	if _mod != null and _mod.has_method("_online_client") and _mod._online_client():
+		var online_note = _desc(tr("AA_UI_ONLINE_CLIENT"))
+		online_note.add_color_override("font_color", C_ACCENT)
+		root.add_child(online_note)
 	_build_tabs(root)
 
 	var items = _new_page(root, "items")
