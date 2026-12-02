@@ -3,6 +3,7 @@
 # 用法（Git Bash）：bash mods/tests/AutoAnthony/run_tests.sh [core|audit|battle|weapons|items|all|core,battle] [--game <目录>]
 #   core（默认）：道具与共通部分的逻辑测试；battle：真实战斗场景；audit：价值 / 分布统计审计；
 #   weapons：武器重组的全部测试；items = core,battle,audit；all = 全部
+#   online：联机 mod BrotatoOnline 适配（不在 all 里，只在显式指定时运行）
 #   AA_ONLY=<名字片段> 只跑名字含该片段的测试
 #   AA_INACTIVE_SETS=primal_dread[,abyssal_terrors,...] 本次运行停用这些物品套组（审计 DLC 对先验与估值的影响）
 #   AA_UNOWNED_DLC=abyssal_terrors,primal_dread 模拟未拥有这些 DLC（需要 1.2/singletons/platforms/steam.gd 的测试补丁）；

@@ -7,6 +7,8 @@ extends SceneTree
 const DIR = "res://mods/tests/AutoAnthony/"
 const ALL = ["core", "audit", "battle", "weapons"]
 const GROUPS = {"items": ["core", "battle", "audit"]}
+# 只在显式指定时运行（不在 all 里）
+const OPT_IN = ["online"]
 
 
 func _initialize() -> void:
@@ -20,7 +22,7 @@ func _initialize() -> void:
 	var last = null
 	print("user dir: ", OS.get_user_data_dir())
 	for s in suites:
-		if not s in ALL:
+		if not s in ALL and not s in OPT_IN:
 			printerr("unknown suite: ", s)
 			quit(2)
 			return

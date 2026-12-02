@@ -468,7 +468,7 @@ payload  载荷       temp_stat / perm_stat / timed_stat / heal / gold / xp / da
 
 **与其他 mod 共处**：只重组资源来自原版目录（`res://items/`、`res://dlcs/`、`res://weapons/`）的内容；其他 mod 加入的内容不重组、不参与先验统计、不作为机制来源，照常留在池里（测试 `test_94`）。
 
-**联机（BrotatoOnline，创意工坊 3741034628）**：该 mod 按道具 ID 同步，客户端从自己的 `ItemService` 取道具，各自生成就会与房主不一致。`aa/online_sync.gd` 通过它的公开 API（节点组 `brotato_online_api` 的 `broadcast` / `send_to_host` / `mod_message_received`）同步：房主每次生成 / 撤销都广播 `{state: 种子 + 设置, env: 生成环境}`，环境是生成依赖的全部本地输入（各玩家角色、启用的套组、诅咒 / 进化开关、地图）；客户端不再按本地设置生成（选择武器、开局、读档、`RunData.reset` 都只套用房主的内容），按房主的状态与环境重建同一套内容并物化已持有的道具，诅咒 / 进化开关与地图只在生成期间临时替换；中途加入或尚未收到时向房主请求，离开联机时还原。未安装该 mod 时不做任何事（测试 `test_315`：客户端本地的角色、设置、诅咒开关都与房主不同，重建出的道具、角色、武器与房主逐条一致）。
+**联机（BrotatoOnline，创意工坊 3741034628）**：该 mod 按道具 ID 同步，客户端从自己的 `ItemService` 取道具，各自生成就会与房主不一致。`aa/online_sync.gd` 通过它的公开 API（节点组 `brotato_online_api` 的 `broadcast` / `send_to_host` / `mod_message_received`）同步：房主每次生成 / 撤销都广播 `{state: 种子 + 设置, env: 生成环境}`，环境是生成依赖的全部本地输入（各玩家角色、启用的套组、诅咒 / 进化开关、地图）；客户端不再按本地设置生成（选择武器、开局、读档、`RunData.reset` 都只套用房主的内容），按房主的状态与环境重建同一套内容并物化已持有的道具，诅咒 / 进化开关与地图只在生成期间临时替换；中途加入或尚未收到时向房主请求，离开联机时还原。未安装该 mod 时不做任何事（测试 `test_315`，在单独的 online 组里，不参与常规测试：客户端本地的角色、设置、诅咒开关都与房主不同，重建出的道具、角色、武器与房主逐条一致）。
 
 **诅咒（深海魔怪）**：生成内容全部复用原版效果类或以 `value` 为主数值，不写复合效果（成对的正负条款是两条独立效果），敌人属性条款显式标为负面符号，因此完全交给原版诅咒系统处理（测试 `test_95` 逐件诅咒两套道具池，检查方向、文本与运行时）。已知的原版行为：数值为 1 的行诅咒后取整到 2；镜子类复制效果在其他道具上诅咒增加的是复制份数。
 
@@ -505,13 +505,15 @@ bash mods/tests/AutoAnthony/run_tests.sh battle     # 真实战斗场景 / 商�
 bash mods/tests/AutoAnthony/run_tests.sh audit      # 价值 / 分布统计审计（调参、发版前）
 bash mods/tests/AutoAnthony/run_tests.sh weapons    # 武器重组的全部测试
 bash mods/tests/AutoAnthony/run_tests.sh items      # = core,battle,audit（道具与共通部分）
-bash mods/tests/AutoAnthony/run_tests.sh all        # 全部
+bash mods/tests/AutoAnthony/run_tests.sh all        # 全部（不含 online）
+bash mods/tests/AutoAnthony/run_tests.sh online     # 联机适配，只在显式指定时运行
 # AA_ONLY=test_102 只跑名字含该片段的测试；AA_AUDIT=1 打开额外的审计输出
 ```
 
 | 组 | 内容 |
 | --- | --- |
-| core（`suite_core.gd`） | 目录一致性、生成确定性与合法性、原版触发组合可达性、开局物化与还原、存档往返与读档修复、诅咒兼容、角色身份保留、触发总线的条件检查、商店扳机、翻译完整性、设置界面、各选项、原版效果拆解、词条绑定、预载检查、联机同步 |
+| core（`suite_core.gd`） | 目录一致性、生成确定性与合法性、原版触发组合可达性、开局物化与还原、存档往返与读档修复、诅咒兼容、角色身份保留、触发总线的条件检查、商店扳机、翻译完整性、设置界面、各选项、原版效果拆解、词条绑定、预载检查 |
 | battle（`suite_battle.gd`） | 真实战斗中的触发测试（每种扳机由原版事件触发、每种载荷检查真实属性 / 敌人生命、生成道具池里每种效果逐一执行）、受伤加成核对、连锁深度上限、反馈 bug 复现、镜子 / 金鱼 / 沙漏的商店测试 |
 | audit（`suite_audit.gd`） | 价值审计（`test_12`）、隐藏价值乘数标定（`test_60`）、类型分布（`test_70`）、想要词条覆盖、永久效果上限、实际商店抽取（禁用语义与 wanted_tags 出现率）、角色重组审计（`test_115`）、价格分布 |
 | weapons（`suite_weapons.gd`） | 价值模型拟合、仅重组效果（属性不变、效果价值守恒、缩放范围、获得效果涨价）、深度重组（主加成分布、类别规则、价值、基础伤害下限、极端值、可用属性、不倒挂）、升级抽样（原版样本含"不变"、确定性、相邻级提升概率与原版对照）、道具效果、补全低级武器（含存档往返）、武器名称、选择武器界面提前生成与撤销、真实战斗中运行全部 T4 武器 |
+| online（`suite_online.gd`） | 联机 mod BrotatoOnline 适配：客户端按房主的状态与环境重建出相同的道具、角色、武器，本地的开局 / 重置不改动房主内容，离开联机后还原（不在 all 里） |
