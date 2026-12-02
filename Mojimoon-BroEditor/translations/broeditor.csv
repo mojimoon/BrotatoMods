@@ -179,6 +179,7 @@ BE_K_XP_GAIN,获得%经验,% XP Gain,% Gain d’XP,経験値の獲得量(%),% XP
 BE_K_PICKUP_RANGE,%拾取范围,% Pickup Range,% Portée d’attraction,ピックアップ範囲%,% 획득 범위,%撿拾範圍,% дальности сбора,% zasięgu podnoszenia,% de alcance de recogida,% de alcance de coleta,% Sammelreichweite,% Toplama Menzili,% di raggio di raccolta
 BE_K_KNOCKBACK,击退,Knockback,Poussée,ノックバック,넉백,擊退,Отталкивание,Odrzut,Derribo,Empurrão,Rückstoß,İtme,Respinta
 BE_K_CONSUMABLE_HEAL,消耗性治疗,Consumable Heal,Soin des consommables,消費アイテムの回復量,소모품 치료,消耗品治癒,Потребляемое лечение,Znajdźka lecząca,Curación consumible,Cura consumível,Heilung durch Verbrauchsgegenstände,Tüketilebilirlerle Yenilenen Sağlık,PS dai consumabili
+BE_K_CONSUMABLE_HEAL_PERCENT,%消耗品治疗,% Consumable Healing,% Soin des consommables,消費アイテムの回復量(%),% 소모품 치료,%消耗品治癒,% лечения от расходников,% leczenia z przedmiotów,% de curación de consumibles,% de cura dos consumíveis,% Heilung durch Verbrauchsgegenstände,% Tüketilebilir İyileşmesi,% di cura dai consumabili
 BE_K_EXPLOSION_DAMAGE,%爆炸伤害,% Explosion Damage,% Dégâts d’Explosion,爆発ダメージ(%),% 폭발 대미지,%爆炸傷害,% взрывного урона,% obr. od wybuchów,% de daño de explosión,% de dano de explosão,% Explosionsschaden,% Patlama Hasarı,% di danni da esplosione
 BE_K_EXPLOSION_SIZE,%爆炸范围,% Explosion Size,% Taille d’Explosion,爆発範囲(%),% 폭발 크기,%爆炸範圍,% радиус взрыва,% wielkości wybuchu,% de tamaño de explosión,% de área da explosão,% Explosionsgröße,% Patlama Büyüklüğü,% dimensioni esplosione
 BE_K_PIERCING,贯通,Piercing,Perforation,貫通,관통,貫穿,Пробивание,Przeszywanie,Perforación,Perfuração,Durchbohren,Delici,Perforazione

@@ -2551,6 +2551,13 @@ func test_306_stat_groups_and_icons() -> void:
 	for k in ["time_shift_on_hit", "min_weapon_tier", "max_weapon_tier", "harvesting_growth", "weapons_price", "no_heal", "torture", "fire_puddle_size", "can_attack_while_moving"]:
 		_check(ui._stat_icon(k) != null, k + " has an icon")
 	_eq(ui._stat_icon("structure_range"), m._find_any("item_rusty_antenna").icon, "rusty antenna icon")
+	# 1.2.0.5 时间扭曲者的"消耗品治疗%"：本模组名称、时间扭曲者图标、原版百分比文本
+	if load("res://singletons/player_run_data.gd").init_effects().has(Keys.generate_hash("consumable_heal_percent")):
+		_check("consumable_heal_percent" in groups.BE_GRP_SECONDARY, "consumable heal % listed")
+		_eq(m.stat_name("consumable_heal_percent"), tr("BE_K_CONSUMABLE_HEAL_PERCENT"), "consumable heal % name")
+		_eq(ui._stat_icon("consumable_heal_percent"), m._find_any("character_time_shifter").icon, "consumable heal % icon")
+		var ce = m.stat_effect("consumable_heal_percent", -50)
+		_check(ce.get_text(0).find("50%") >= 0, "consumable heal % text: " + ce.get_text(0))
 	# 过长的原版名称换成本模组的短名称
 	for k in ["fog_of_war_permanent", "effect_mixing_up_wave"]:
 		_check(m.stat_name(k) == tr("BE_K_" + k.to_upper()) and m.stat_name(k).length() < 30, k + " short name")

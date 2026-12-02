@@ -15,7 +15,7 @@ const STAT_GROUPS = [
 		"stat_range", "stat_armor", "stat_dodge", "stat_speed", "stat_luck", "stat_harvesting",
 	]],
 	["BE_GRP_SECONDARY", [
-		"xp_gain", "pickup_range", "knockback", "consumable_heal", "explosion_damage", "explosion_size",
+		"xp_gain", "pickup_range", "knockback", "consumable_heal", "consumable_heal_percent", "explosion_damage", "explosion_size",
 		"piercing", "piercing_damage", "bounce", "bounce_damage", "projectiles", "damage_against_bosses",
 		"burning_spread", "burning_cooldown_reduction", "structure_attack_speed", "structure_percent_damage",
 		"structure_range", "accuracy", "harvesting_growth", "weapon_slot", "stat_curse", "chance_double_gold",
@@ -112,7 +112,7 @@ const CATEGORIES = [
 const START_KEYS = ["starting_item", "starting_weapon", "cursed_starting_item", "cursed_starting_weapon"]
 # 普通属性效果（"属性"分类）里 stat_ 以外的 key
 const PLAIN_STAT_KEYS = [
-	"xp_gain", "pickup_range", "knockback", "consumable_heal", "explosion_damage", "explosion_size", "piercing",
+	"xp_gain", "pickup_range", "knockback", "consumable_heal", "consumable_heal_percent", "explosion_damage", "explosion_size", "piercing",
 	"piercing_damage", "bounce", "bounce_damage", "projectiles", "damage_against_bosses", "burning_spread",
 	"burning_cooldown_reduction", "accuracy", "structure_attack_speed", "structure_percent_damage", "structure_range",
 ]
@@ -678,6 +678,7 @@ const STAT_ICON_PATHS = {
 	"pickup_range": ["item_alien_tongue"],
 	"knockback": ["item_boxing_glove"],
 	"consumable_heal": ["res://items/consumables/fruit/fruit.png"],
+	"consumable_heal_percent": ["character_time_shifter"],
 	"enemy_fruit_drops": ["res://items/consumables/fruit/fruit.png"],
 	"heal_when_pickup_gold": ["item_cute_monkey"],
 	"explosion_damage": ["item_dynamite"],
