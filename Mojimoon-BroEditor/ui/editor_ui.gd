@@ -3890,7 +3890,7 @@ func _build_gear() -> void:
 		_apply_action_style(b, C_ACCENT_3)
 		b.connect("pressed", self, "_open_picker", [m[1]])
 		irow.add_child(b)
-	var dlc = BEMain.set_active("abyssal_terrors")
+	var dlc = BEMain.curse_active()
 	for i in v.start_items.size():
 		var s = v.start_items[i]
 		var r = _mod._find_any(str(s.get("id", "")))

@@ -1673,6 +1673,21 @@ static func set_active(id: String) -> bool:
 	return pd != null and id in pd.active_update_data
 
 
+# 诅咒 / 进化机制是否启用：1.2.0.5 起物品套组里可在保留 DLC 内容的同时单独关闭（ProgressData.is_curse_active 等）
+static func curse_active() -> bool:
+	var pd = _autoload("ProgressData")
+	if pd != null and pd.has_method("is_curse_active"):
+		return pd.is_curse_active()
+	return set_active("abyssal_terrors")
+
+
+static func evolution_active() -> bool:
+	var pd = _autoload("ProgressData")
+	if pd != null and pd.has_method("is_evolution_active"):
+		return pd.is_evolution_active()
+	return set_active("primal_dread")
+
+
 # 补的低级武器只在原家族所属的套组启用时进商店池（自定义武器总是可以）
 func weapon_in_active_set(w) -> bool:
 	if is_custom_family(w.weapon_id):
@@ -2117,8 +2132,8 @@ func start_item_effect(s):
 	if r == null or r is CharacterData:
 		return null
 	var weapon = r is WeaponData
-	# 深渊恐惧套组未启用时原版会丢掉诅咒的初始装备：改为普通初始装备
-	var cursed = bool(s.get("cursed", false)) and set_active("abyssal_terrors")
+	# 深渊恐惧套组未启用或关闭了诅咒时原版会丢掉诅咒的初始装备：改为普通初始装备
+	var cursed = bool(s.get("cursed", false)) and curse_active()
 	var ck = ("cursed_" if cursed else "") + ("starting_weapon" if weapon else "starting_item")
 	return make_effect({"set": {
 		"key": id, "value": max(1, int(s.get("n", 1))), "custom_key": ck, "storage_method": 1, "effect_sign": 3,
@@ -3690,8 +3705,8 @@ func _effect_goodness(n: Dictionary) -> int:
 func curse_graph(g: Dictionary, modifier: float) -> Dictionary:
 	var out = g.duplicate(true)
 	var isvc = _isvc()
-	# 深渊恐惧未启用（未拥有 / 套组关闭）时：带诅咒的蓝图（旧存档）按原数值
-	var dlc = isvc.get_dlc_data_by_id("abyssal_terrors") if isvc != null and set_active("abyssal_terrors") else null
+	# 深渊恐惧未启用（未拥有 / 套组关闭 / 关闭诅咒）时：带诅咒的蓝图（旧存档）按原数值
+	var dlc = isvc.get_dlc_data_by_id("abyssal_terrors") if isvc != null and curse_active() else null
 	if dlc == null or modifier <= 0.0:
 		return out
 	var by_id = GraphEffect.nodes_by_id(out)

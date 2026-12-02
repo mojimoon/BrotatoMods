@@ -3155,7 +3155,16 @@ func _try_clause(budget: float, perm_mult: float, negative: bool, fixed_trigger:
 # 机制条件：按扳机的概率（cond_p，默认 COND_CHANCE）抽一个可接的条件；fixed_cond 固定条件
 # 本局启用了深渊恐惧（诅咒、被诅咒的敌人）
 func curse_active() -> bool:
+	if ProgressData.has_method("is_curse_active"):	# 1.2.0.5：物品套组里可单独关闭诅咒
+		return ProgressData.is_curse_active()
 	return "abyssal_terrors" in ProgressData.active_update_data
+
+
+# 本局启用了进化（进化敌人、机械 / 异变路线）；1.2.0.5 起可单独关闭
+func evolution_active() -> bool:
+	if ProgressData.has_method("is_evolution_active"):
+		return ProgressData.is_evolution_active()
+	return "primal_dread" in ProgressData.active_update_data
 
 
 # 本局地图会出现酸液 / 汽油水坑（丛林地图的敌人留下）
@@ -3174,10 +3183,10 @@ func _pick_cond(c: Dictionary, fixed_cond: String) -> void:
 	# 被诅咒的敌人只在启用深渊恐惧时出现；进化敌人只在启用史前惧兽时出现
 	if not curse_active():
 		options.erase("cursed")
-	if not "primal_dread" in ProgressData.active_update_data:
+	if not evolution_active():
 		options.erase("evolved")
 	for k in Catalog.SIDE_CONDS:
-		if not "primal_dread" in ProgressData.active_update_data or not (Catalog.SIDE_CONDS[k] == cur_path_side or Catalog.SIDE_CONDS[k] in run_sides):
+		if not evolution_active() or not (Catalog.SIDE_CONDS[k] == cur_path_side or Catalog.SIDE_CONDS[k] in run_sides):
 			options.erase(k)
 	if fixed_cond != "":
 		if not fixed_cond in options:

@@ -46,11 +46,22 @@ static func meca(weapon, power: int):
 
 
 # 异变的阈值 / 公式直接取游戏的（1.2.0.2-beta 起最高值与公式会变）
+# DLC 数据脚本的常量；脚本可能被其他 mod 扩展（如 BroEditor 扩展 dlc_2_data.gd），扩展脚本的常量表不含父类常量，要沿继承链找
+static func dlc_const(d, name: String, default):
+	var s = d.get_script() if d != null else null
+	while s != null:
+		var m = s.get_script_constant_map()
+		if m.has(name):
+			return m[name]
+		s = s.get_base_script()
+	return default
+
+
 static func mut_max() -> int:
 	var d = dlc(DLC2)
 	if d == null:
 		return 150
-	return int(d.get_script().get_script_constant_map().get("MUTATION_SCALE_MAX_EVOLUTION", 150.0))
+	return int(dlc_const(d, "MUTATION_SCALE_MAX_EVOLUTION", 150.0))
 
 
 # 临时把玩家 p 的若干效果设为指定值，调用游戏函数后恢复（用游戏自己的公式算预览值）
@@ -78,7 +89,7 @@ static func mut_threshold() -> int:
 	var d = dlc(DLC2)
 	if d == null:
 		return 0
-	var min_scale = d.get_script().get_script_constant_map().get("MUTATION_ENTITY_MIN_SCALE", 0.7)
+	var min_scale = dlc_const(d, "MUTATION_ENTITY_MIN_SCALE", 0.7)
 	var hi = mut_max()
 	var lo = 0
 	while lo < hi:	# 缩放随异变单调增加：二分

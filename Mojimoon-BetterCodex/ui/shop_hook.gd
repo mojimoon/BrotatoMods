@@ -90,6 +90,13 @@ func update_hint() -> void:
 	_can_drop = str(preview)
 
 
+# 本局启用了进化机制（1.2.0.5 起物品套组里可单独关闭进化，关闭后不掉异变果、敌人不进化）
+static func evolution_active() -> bool:
+	if ProgressData.has_method("is_evolution_active"):
+		return ProgressData.is_evolution_active()
+	return "primal_dread" in ProgressData.active_update_data
+
+
 # 异变果：需要 DLC2；机械路线（双进化除外）不显示；道具不足时显示进度
 # 是否显示异变预览（商店描述末尾、局内图鉴默认打开）：设置“启用异变预览”
 #   默认 = 可掉落异变果；进化 <= 0 = 有 DLC2、不是强制机械路线、进化 <= 0；关 = 不显示
@@ -99,7 +106,7 @@ static func mutation_preview_on(p: int = 0) -> bool:
 	if mode == "off":
 		return false
 	if mode == "evo":
-		return "primal_dread" in ProgressData.active_update_data and p < RunData.players_data.size() \
+		return evolution_active() and p < RunData.players_data.size() \
 			and not RunData.is_meca_only(p) and RunData.get_player_effect(Keys.stat_evolution_hash, p) <= 0
 	return fruit_can_drop(p)
 
@@ -119,7 +126,7 @@ static func fruit_count() -> int:
 
 # 数量用 RunData 扩展里增量维护的值（不每次遍历道具）；判断同 DLC2Data._has_enough_items_for_mutation_fruit（单人）
 static func fruit_text(p: int = 0) -> String:
-	if not "primal_dread" in ProgressData.active_update_data or p >= RunData.players_data.size():
+	if not evolution_active() or p >= RunData.players_data.size():
 		return ""
 	var d = ItemService.get_dlc_data_by_id("primal_dread")
 	if d == null or d.mutation_fruit == null:

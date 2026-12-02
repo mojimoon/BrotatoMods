@@ -193,7 +193,8 @@ func test_meca_preview() -> void:
 		return
 	var mw = Preview.meca(w, 10)
 	_check(mw.is_meca, "is meca")
-	_eq(mw.stats.damage, int(ceil(w.stats.damage * 1.5)), "damage +50%")
+	var per = Preview.dlc(Preview.DLC2).DAMAGE_PER_EVOLUTION_COUNT
+	_eq(mw.stats.damage, int(ceil(w.stats.damage * (1.0 + per * 10))), "damage +10 x DAMAGE_PER_EVOLUTION_COUNT")
 	_check(not w.is_meca, "original untouched")
 
 
@@ -940,15 +941,15 @@ func test_shop_hotkey():
 
 
 
-# 异变阈值：缩放达到生成实体所需最小缩放的最小异变值（150 → 67，100 → 40）；不足时显示“异变不足 (X/阈值)”，无法复制时不显示倍率
+# 异变阈值：缩放达到生成实体所需最小缩放的最小异变值（150 → 67，100 → 40，1.2.0.4 起 130 → 58）；不足时显示“异变不足 (X/阈值)”，无法复制时不显示倍率
 func test_mutation_threshold_view():
 	if not Preview.can_mutate():
 		return
 	var t = Preview.mut_threshold()
 	var d = Preview.dlc(Preview.DLC2)
-	var min_scale = d.get_script().get_script_constant_map()["MUTATION_ENTITY_MIN_SCALE"]
+	var min_scale = d.MUTATION_ENTITY_MIN_SCALE	# 经实例取常量（脚本可能被其他 mod 扩展，扩展脚本的常量表不含父类常量）
 	_check(Preview.mut_scale(t) >= min_scale and Preview.mut_scale(t - 1) < min_scale, "threshold %d" % t)
-	_eq(t, {150: 67, 100: 40}.get(Preview.mut_max(), t), "known thresholds")
+	_eq(t, {150: 67, 100: 40, 130: 58}.get(Preview.mut_max(), t), "known thresholds")
 	var pet = null
 	for x in ItemService.items:
 		if Preview.mutation(x, 1).later.size() > 0:

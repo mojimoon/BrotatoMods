@@ -719,13 +719,17 @@ static func inactive_set_members() -> Dictionary:
 	var pd = _autoload("ProgressData")
 	if isvc == null or pd == null or not "update_data_list" in isvc:
 		return out
+	# 1.2.0.5：套组启用但关闭了诅咒 / 进化开关时，标了 required_dlc_stat 的内容同样不进池（ItemService.init_unlocked_pool）
+	var dlc_stats = pd.active_dlc_stats if "active_dlc_stats" in pd else null
 	for u in isvc.update_data_list:
-		if u == null or u.item_set == null or u.id in pd.active_update_data:
+		if u == null or u.item_set == null:
 			continue
+		var active = u.id in pd.active_update_data
 		for field in ["items", "weapons", "characters", "meca_items", "mutant_items", "evolution_items"]:
 			if field in u.item_set:
 				for r in u.item_set.get(field):
-					out[r] = true
+					if not active or (dlc_stats != null and "required_dlc_stat" in r and r.required_dlc_stat != "" and not dlc_stats.has(r.required_dlc_stat)):
+						out[r] = true
 	return out
 
 

@@ -593,8 +593,13 @@ func _good(ctx: Dictionary):
 	return null
 
 
+# 诅咒 / 进化操作：对应 DLC 套组启用，且（1.2.0.5 起）没有在物品套组里关闭诅咒 / 进化机制
 func _dlc(id: String):
-	return ItemService.get_dlc_data_by_id(id) if mod != null and mod.set_active(id) else null
+	if mod == null or not mod.set_active(id):
+		return null
+	if (id == "abyssal_terrors" and not mod.curse_active()) or (id == "primal_dread" and not mod.evolution_active()):
+		return null
+	return ItemService.get_dlc_data_by_id(id)
 
 
 # 时效：永久不记录；持续 N 秒到时撤销；直至敌袭结束随状态扳机 / 波次结束撤销
