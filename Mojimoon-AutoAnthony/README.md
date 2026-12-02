@@ -6,14 +6,14 @@
 
 - modid: Mojimoon-AutoAnthony
 - id: 3811213360
-- title: [Primal Dread] AutoAnthony
-- 标题: [史前惧兽] 东尼算法 AutoAnthony
+- title: [Primal Dread] AutoAnthony (BrotatoOnline Co-op!)
+- 标题: [史前惧兽] 东尼算法 AutoAnthony (兼容联机!)
 
 ![](../img/AutoAnthony/aa-icon.png)
 
 ## English
 
-**Now Supports v1.2 and Primal Dread!**
+**Now Supports [six666-BrotatoOnline](https://steamcommunity.com/workshop/filedetails/?id=3741034628) Co-op!**
 
 **Every run, brand-new items and weapons.** Auto-Anthonyology breaks every item and weapon into its parts — stats, triggers, effects, mechanics — and puts them back together at random, at the same value. Same icons, same rarities, completely different items.
 
@@ -71,7 +71,7 @@ If you like this mod, please consider liking, favoriting and sharing it, thank y
 
 <!-- BBCode
 
-[pullquote]Now Supports v1.2 and Primal Dread![/pullquote]
+[pullquote]Now Supports [url=https://steamcommunity.com/workshop/filedetails/?id=3741034628]six666-BrotatoOnline[/url] Co-op![/pullquote]
 
 [b]Every run, brand-new items and weapons.[/b] Auto-Anthonyology breaks every item and weapon into its parts — stats, triggers, effects, mechanics — and puts them back together at random, at the same value. Same icons, same rarities, completely different items.
 
@@ -145,7 +145,7 @@ GitHub repo: [url=https://github.com/mojimoon/BrotatoMods]mojimoon/BrotatoMods[/
 
 ## 中文
 
-**现已支持 1.2 版本和史前惧兽！**
+**现已支持 [six666-BrotatoOnline](https://steamcommunity.com/workshop/filedetails/?id=3741034628) 联机！**
 
 **每一局，都是全新的道具和武器。** 东尼算法把每件道具和武器拆成零件——属性、触发条件、效果、机制——再按同等价值随机拼回去。图标和稀有度不变，内容却完全不同。
 
@@ -201,7 +201,7 @@ GitHub repo: [url=https://github.com/mojimoon/BrotatoMods]mojimoon/BrotatoMods[/
 
 <!-- BBCode
 
-[pullquote]现已支持 1.2 版本和史前惧兽！[/pullquote]
+[pullquote]现已支持 [url=https://steamcommunity.com/workshop/filedetails/?id=3741034628]six666-BrotatoOnline[/url] 联机！[/pullquote]
 
 [b]每一局，都是全新的道具和武器。[/b] 东尼算法把每件道具和武器拆成零件——属性、触发条件、效果、机制——再按同等价值随机拼回去。图标和稀有度不变，内容却完全不同。
 
