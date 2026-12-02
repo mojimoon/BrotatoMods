@@ -586,7 +586,7 @@ func _bc_apply_bar_font(t) -> void:
 # ---- 设置 ----
 
 # 设置分两组：图鉴 / 商店（组名用游戏自己的词）
-const BC_TOGGLES_CODEX = [["badge_price", "BC_BADGE_PRICE", true], ["badge_limit", "BC_BADGE_LIMIT", true], ["badge_source", "BC_BADGE_SOURCE", true], ["unlock_all", "BC_UNLOCK_ALL", false]]
+const BC_TOGGLES_CODEX = [["badge_price", "BC_BADGE_PRICE", true], ["badge_limit", "BC_BADGE_LIMIT", true], ["badge_source", "BC_BADGE_SOURCE", true], ["unlock_all", "BC_UNLOCK_ALL", false], ["char_info", "BC_CHAR_INFO", true]]
 const BC_TOGGLES_SHOP = [["shop_hint", "BC_SHOW_SHOP_HINT", true], ["right_click", "BC_RIGHT_CLICK", true]]
 const BC_MUT_MODES = ["default", "evo", "off"]	# 启用异变预览：默认（可掉落异变果）/ 进化 <= 0 / 关
 
@@ -730,14 +730,21 @@ func _bc_grey_banned(tab: String) -> void:
 		return
 	var banned = RunData.players_data[bc_player].banned_items
 	var char_banned = []
+	var Extras = load(BC_DIR + "ui/extras.gd")
+	var character = RunData.get_player_character(bc_player)
 	if RunData.current_wave < RunData.nb_of_waves:
-		for it in load(BC_DIR + "ui/extras.gd").banned_items(RunData.get_player_character(bc_player)):
+		for it in Extras.banned_items(character):
 			char_banned.push_back(it.my_id_hash)
+	# BroEditor 角色档案的禁用（无尽波次也生效）：道具、按系列禁用的武器
+	for id in Extras.broeditor_bans(character).items:
+		char_banned.push_back(Keys.generate_hash(str(id)))
+	for w in Extras.banned_weapons(character):
+		char_banned.push_back(w.weapon_id_hash)
 	for e in _bc_tabs[tab].all:
 		var it = e.item
 		if it == null:
 			continue
-		if char_banned.has(it.my_id_hash) or banned.has(it.my_id_hash) or (it is WeaponData and banned.has(it.weapon_id_hash)):
+		if char_banned.has(it.my_id_hash) or banned.has(it.my_id_hash) or (it is WeaponData and (banned.has(it.weapon_id_hash) or char_banned.has(it.weapon_id_hash))):
 			e.modulate = Color(0.35, 0.35, 0.35, e.get_meta("bc_modulate").a)
 
 

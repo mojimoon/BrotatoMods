@@ -1057,3 +1057,83 @@ func test_coop():
 	RunData.set_player_count(1)
 	Utils.reset_stat_caches()
 	RunData.bc_reset_mutable_counts()
+
+
+# 设置“角色额外信息”关掉时选择界面不加面板；选择界面共用 mod 持有的图鉴，点击前不建图鉴
+func test_selection_char_info_setting():
+	_setup_player("character_ghost")
+	RunData.current_zone = 0
+	var old = m.settings.get("char_info", true)
+	for on in [true, false]:
+		m.settings.char_info = on
+		var codex_before = m._shop_codex
+		var scene = load("res://ui/menus/run/difficulty_selection/difficulty_selection.tscn").instance()
+		tree.root.add_child(scene)
+		var prev = tree.current_scene
+		tree.current_scene = scene
+		yield(_wait(5), "completed")
+		var info = scene.find_node("BCCharacterInfo", true, false)
+		_eq(info != null, on, "panel shown = setting (%s)" % str(on))
+		_check(m._shop_codex == codex_before, "no codex built on entry (%s)" % str(on))
+		if info != null:
+			_check(info.codex == null, "panel holds no codex before a click")
+		tree.current_scene = prev
+		tree.root.remove_child(scene)
+		scene.free()
+	m.settings.char_info = old
+
+
+# 同时加载 BroEditor 时：角色档案禁用的道具 / 武器系列并入禁用列表（没装 BroEditor 时跳过）
+func test_broeditor_bans():
+	var be = tree.root.get_node_or_null("ModLoader/Mojimoon-BroEditor")
+	if be == null or not be.has_method("character_bans"):
+		print("  (BroEditor not loaded: skipped)")
+		return
+	var c = null
+	for x in ItemService.characters:
+		if x.my_id == "character_well_rounded":
+			c = x
+	var had = be.profiles.has(c.my_id)
+	var old = be.profiles.get(c.my_id)
+	var p = be.new_profile()
+	p.ban_items = ["item_coffee"]
+	p.ban_weapons = ["weapon_pistol"]
+	be.profiles[c.my_id] = p
+	var ids = []
+	for it in Extras.banned_items(c):
+		ids.push_back(it.my_id)
+	_check(ids.has("item_coffee"), "BroEditor item ban listed")
+	var ws = Extras.banned_weapons(c)
+	_eq(ws.size(), 1, "one banned weapon family")
+	if ws.size() == 1:
+		_eq([ws[0].weapon_id, ws[0].tier], ["weapon_pistol", 0], "lowest tier of the family")
+	var x = Extras.new()
+	tree.root.add_child(x)
+	x.show_item(c)
+	_check(x.get_child_count() > 0, "banned section shown for a character with BroEditor bans only")
+	x.free()
+	# 局内图鉴（无尽波次也算）：BroEditor 禁用的道具与武器系列变灰
+	_setup_player(c.my_id)
+	RunData.current_wave = RunData.nb_of_waves + 1
+	var main = Node.new()
+	main.name = "Main"
+	tree.root.add_child(main)
+	var prev = tree.current_scene
+	tree.current_scene = main
+	var codex = yield(_open_codex(), "completed")
+	var grey = []
+	for tab in ["items", "weapons"]:
+		for e in codex._bc_tabs[tab].all:
+			if e.modulate.r < 0.5:
+				grey.push_back(e.item.my_id)
+	_check(grey.has("item_coffee"), "BroEditor item ban greyed in endless")
+	_check(grey.has(ws[0].my_id) if ws.size() > 0 else false, "BroEditor weapon family greyed")
+	tree.current_scene = prev
+	main.free()
+	_close(codex)
+	RunData.current_wave = 1
+	if had:
+		be.profiles[c.my_id] = old
+	else:
+		be.profiles.erase(c.my_id)
+	_eq(str(Extras.broeditor_bans(c)), str({"items": [], "weapons": []}), "no profile: no bans")

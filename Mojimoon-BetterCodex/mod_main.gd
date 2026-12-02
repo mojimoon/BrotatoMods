@@ -11,7 +11,8 @@ const MOD_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
 const SETTINGS_PATH = "user://Mojimoon-BetterCodex.json"
 
 var font_cache := {}	# ui/fonts.gd：按字号缓存的字体
-var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_preview": "default", "hotkey": KEY_C}
+var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_preview": "default", "hotkey": KEY_C, "char_info": true}
+var _kept := {}	# 反复 load 的脚本：没人引用时会被卸载，下次 load 要重新编译（extras.gd 连同 preload 约 20 ms）
 
 
 func _init() -> void:
@@ -37,18 +38,23 @@ func _on_node_added(node: Node) -> void:
 		call_deferred("_attach_shop", node)
 
 
-# 商店跳转用的图鉴：由本节点持有、跨波次保留，内容没变就不重建；用时放进 CanvasLayer（画在场景之上）。
+# 商店跳转与武器 / 难度选择界面共用的图鉴：由本节点持有、跨波次 / 跨场景保留，内容没变就不重建；用时放进 CanvasLayer（画在场景之上）。
 # 不用时移出场景树：建好的图鉴有 1 万多个节点，留在树里时某些全树操作会按节点数变慢（实测进商店约 0.2 秒时的一次卡顿多出几百 ms）
+# CanvasLayer 放在 root 的最后：_input 按树的倒序分发，图鉴要先于当前场景收到 ui_cancel（否则选择界面会同时返回上一页）
 var _shop_codex = null
 var _codex_layer: CanvasLayer
 
 
 func shop_codex():
-	if _codex_layer == null:
+	var root = get_tree().root
+	if _codex_layer == null or not is_instance_valid(_codex_layer):
 		_codex_layer = CanvasLayer.new()
 		_codex_layer.name = "BCCodexLayer"
 		_codex_layer.pause_mode = Node.PAUSE_MODE_PROCESS
-		add_child(_codex_layer)
+	if _codex_layer.get_parent() == null:
+		root.add_child(_codex_layer)
+	elif _codex_layer.get_index() != root.get_child_count() - 1:
+		root.move_child(_codex_layer, root.get_child_count() - 1)
 	if _shop_codex == null or not is_instance_valid(_shop_codex):
 		_shop_codex = load("res://ui/menus/pages/menu_codex.tscn").instance()
 		_shop_codex.name = "MenuCodex"
@@ -66,6 +72,24 @@ func shop_codex_detach() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(_shop_codex) and _shop_codex.get_parent() == null:
 		_shop_codex.free()
+
+
+# 武器 / 难度选择界面：角色面板右侧加角色信息（ui/char_info.gd）；设置可关；联机时原版也隐藏角色面板，不加
+func add_char_info(character_panel: Control) -> void:
+	var rd = get_node("/root/RunData")	# 本脚本不直接写 autoload 名：mod_main 编译时游戏的 autoload 未必已经存在
+	if rd.is_coop_run or not settings.get("char_info", true):
+		return
+	for path in ["ui/extras.gd", "ui/mutation_view.gd", "ui/shop_hook.gd"]:	# 角色信息每次都要用到
+		keep(MOD_DIR + path)
+	var info = keep(MOD_DIR + "ui/char_info.gd").new()
+	character_panel.get_parent().add_child_below_node(character_panel, info)
+	info.setup(rd.players_data[0].current_character)
+
+
+func keep(path: String) -> Resource:
+	if not _kept.has(path):
+		_kept[path] = load(path)
+	return _kept[path]
 
 
 func _attach_shop(shop: Node) -> void:

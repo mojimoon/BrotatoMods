@@ -141,21 +141,47 @@ static func tag_name(tag: String) -> String:
 	return t if t != k else TranslationServer.translate(tag.to_upper())
 
 
-# 角色的禁用道具：banned_item_groups（ItemService.item_groups）+ banned_items，只影响商店（非无尽波次）
+# 角色的禁用道具：banned_item_groups（ItemService.item_groups）+ banned_items，只影响商店（非无尽波次）；
+# 同时加载 BroEditor 时加上其角色档案禁用的道具
 static func banned_items(character) -> Array:
-	var ids = []
+	var ids = {}
 	for g in character.banned_item_groups:
 		for id in ItemService.item_groups.get(g, []):
-			if not ids.has(id):
-				ids.push_back(id)
+			ids[id] = true
 	for id in character.banned_items:
-		if not ids.has(id):
-			ids.push_back(id)
+		ids[id] = true
+	for id in broeditor_bans(character).items:
+		ids[id] = true
 	var out = []
 	for it in ItemService.items:
 		if ids.has(it.my_id):
 			out.push_back(it)
 	return out
+
+
+# BroEditor 角色档案禁用的武器系列：每个系列取最低等级的那一把（图鉴武器列表里也只有它）
+static func banned_weapons(character) -> Array:
+	var fams = broeditor_bans(character).weapons
+	if fams.empty():
+		return []
+	var by_family = {}
+	for w in ItemService.weapons:
+		if w.weapon_id in fams and (not by_family.has(w.weapon_id) or w.tier < by_family[w.weapon_id].tier):
+			by_family[w.weapon_id] = w
+	var out = []
+	for id in fams:
+		if by_family.has(id):
+			out.push_back(by_family[id])
+	return out
+
+
+# BroEditor（3.2.4 起）的角色档案禁用：{items: [道具 id], weapons: [武器系列 id]}；没装或旧版本时为空
+static func broeditor_bans(character) -> Dictionary:
+	var tree = Engine.get_main_loop() as SceneTree
+	var be = tree.root.get_node_or_null("ModLoader/Mojimoon-BroEditor") if tree != null and character != null else null
+	if be == null or not be.has_method("character_bans"):
+		return {"items": [], "weapons": []}
+	return be.character_bans(character)
 
 
 # replaced_by 链（沙漏、金鱼、恐龙蛋 → 弹药恐龙……）
@@ -302,7 +328,7 @@ func _build_links() -> void:
 			for tag in item.wanted_tags:
 				f.add_child(_button(tag_name(tag), "_on_tag", [tag]))
 			box.add_child(f)
-		var banned = banned_items(item)
+		var banned = banned_items(item) + banned_weapons(item)
 		if banned.size() > 0:
 			var box = _section()
 			box.add_child(_button("%s (%d)" % [tr("BC_BANNED_ITEMS"), banned.size()], "_on_banned", [null]))

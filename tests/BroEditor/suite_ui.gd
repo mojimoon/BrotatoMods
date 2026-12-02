@@ -1821,3 +1821,34 @@ func test_199_lock_and_evolve_ui() -> void:
 	_check(not m.weapon_families[ui._obj_key()].no_evolve, "reset clears family flags")
 	ui.queue_free()
 	yield(tree, "idle_frame")
+
+
+# 禁用页：角色自带（原版）的禁用道具灰框显示、不可点击；角色档案的禁用供 BetterCodex 读取（character_bans）
+func test_331_vanilla_bans_shown_and_api() -> void:
+	var c = null
+	for x in isvc.characters:
+		if x.banned_items.size() > 0 and m.vanilla_banned_items(x).size() > 1:
+			c = x
+			break
+	_check(c != null, "a vanilla character with banned items")
+	if c == null:
+		return
+	var vanilla = m.vanilla_banned_items(c)
+	var ui = yield(_open_ui(c.my_id), "completed")
+	ui._on_tab_pressed("bans")
+	yield(tree, "idle_frame")
+	var grid = ui._ban_grids.items[0]
+	_eq(grid.get_child_count(), vanilla.size(), "vanilla bans listed")
+	_check(ui._ban_grids.items[1].text.find(str(vanilla.size())) >= 0, "title counts vanilla bans")
+	_eq(grid.get_child(0).get_signal_connection_list("pressed").size(), 0, "vanilla ban not clickable")
+	# 本模组禁用其中一个：只显示一次（红框、可解除），其余仍是灰框
+	ui._on_ban_toggle("items", vanilla[0].my_id)
+	_eq(grid.get_child_count(), vanilla.size(), "profile ban of a vanilla-banned item shown once")
+	_eq(grid.get_child(0).get_signal_connection_list("pressed").size(), 1, "profile ban clickable")
+	ui._on_ban_toggle("weapons", isvc.weapons[0].weapon_id)
+	_eq(m.character_bans(c), {"items": [vanilla[0].my_id], "weapons": [isvc.weapons[0].weapon_id]}, "character_bans API")
+	m.profiles[c.my_id].enabled = false
+	_eq(m.character_bans(c), {"items": [], "weapons": []}, "disabled profile: no bans")
+	m.profiles.erase(c.my_id)
+	ui.queue_free()
+	yield(tree, "idle_frame")

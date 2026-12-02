@@ -43,6 +43,7 @@ You can also click **Settings** in the item / weapon codex to customize your exp
 - **Codex**:
   - Show price / item limit / item set badges (default: on)
   - **Unlock all codex entries** (does not modify your save; default: off)
+  - Character info on weapon / difficulty selection (default: on)
 - **Shop**:
   - Show bottom-left hint (default: on)
   - Right-click to jump to codex (turn off if you have other mods that use right-click; default: on)
@@ -90,6 +91,7 @@ You can also click [b]Settings[/b] in the item / weapon codex to customize your 
 [list]
 [*]Show price / item limit / item set badges (default: on)
 [*][b]Unlock all codex entries[/b] (does not modify your save; default: off)
+[*]Character info on weapon / difficulty selection (default: on)
 [/list]
 [*][b]Shop[/b]:
 [list]
@@ -161,6 +163,7 @@ Character tags, banned items and the mutation preview
 - **图鉴**：
   - 显示价格 / 数量上限 / 物品套组角标（默认：开）
   - **解锁全部图鉴**（不会修改存档；默认：关）
+  - 武器 / 难度选择界面的角色额外信息（默认：开）
 - **商店**：
   - 显示左下角提示（默认：开）
   - 右键跳转图鉴（关掉这个功能可以避免和其他 mod 的右键冲突；默认：开）
@@ -209,6 +212,7 @@ Character tags, banned items and the mutation preview
 [list]
 [*]显示价格 / 数量上限 / 物品套组角标（默认：开）
 [*][b]解锁全部图鉴[/b]（不会修改存档；默认：关）
+[*]武器 / 难度选择界面的角色额外信息（默认：开）
 [/list]
 [*][b]商店[/b]：
 [list]

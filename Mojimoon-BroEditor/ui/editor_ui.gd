@@ -4255,7 +4255,22 @@ func _fill_bans() -> void:
 			_set_icon_style(b, C_DANGER, 2)
 			b.connect("pressed", self, "_on_ban_toggle", [kind, id])
 			grid.add_child(b)
-		_ban_grids[kind][1].text = tr("BE_BAN_ITEMS" if kind == "items" else "BE_BAN_WEAPONS").replace("{0}", str(banned.size()))
+		var title = tr("BE_BAN_ITEMS" if kind == "items" else "BE_BAN_WEAPONS").replace("{0}", str(banned.size()))
+		# 角色自带的（原版）禁用道具：灰框、不能在这里解除，排在本模组禁用的后面
+		if kind == "items":
+			var vanilla = 0
+			for r in _mod.vanilla_banned_items(_mod.find_character(_id)):
+				if r.my_id in banned:
+					continue
+				var b = _res_button(r)
+				_set_icon_style(b, C_TEXT_DIM, 1)
+				b.modulate = Color(1, 1, 1, 0.6)
+				b.focus_mode = Control.FOCUS_NONE
+				grid.add_child(b)
+				vanilla += 1
+			if vanilla > 0:
+				title += "  " + tr("BE_BAN_VANILLA").replace("{0}", str(vanilla))
+		_ban_grids[kind][1].text = title
 
 
 func _on_ban_toggle(kind: String, id: String) -> void:

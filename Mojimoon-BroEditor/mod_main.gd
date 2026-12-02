@@ -4066,6 +4066,32 @@ func ban_hashes(player_index: int) -> Array:
 	return _with_run_shop(out, player_index)
 
 
+# 供其他模组（BetterCodex）读取：角色档案额外禁用的道具 id / 武器系列 id（不含原版的禁用与全局停用）
+func character_bans(c) -> Dictionary:
+	var p = profiles.get(c.my_id) if c != null else null
+	if p == null or not ((p.enabled and kind_enabled.character) or p.custom):
+		return {"items": [], "weapons": []}
+	return {"items": p.ban_items.duplicate(), "weapons": p.ban_weapons.duplicate()}
+
+
+# 原版（角色资源本身）的禁用道具：banned_item_groups（ItemService.item_groups）+ banned_items，只影响商店（非无尽波次）
+func vanilla_banned_items(c) -> Array:
+	var isvc = _isvc()
+	if c == null or isvc == null:
+		return []
+	var ids = {}
+	for g in c.banned_item_groups:
+		for id in isvc.item_groups.get(g, []):
+			ids[id] = true
+	for id in c.banned_items:
+		ids[id] = true
+	var out = []
+	for it in isvc.items:
+		if it != null and ids.has(it.my_id):
+			out.push_back(it)
+	return out
+
+
 static func new_run_shop() -> Array:
 	var out = []
 	for _i in 4:
