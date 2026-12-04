@@ -1310,7 +1310,7 @@ func set_pack_enabled(pid: String, on: bool, kind: String = "", id: String = "")
 
 # 安装下载的数据包：code = 分享码，meta = 列表里的信息（含 id）。包内对象全部启用；返回对象数，-1 = 无法识别
 # 已安装时 = 更新：保留下载顺序与各对象的启用状态，只启用新增的对象
-func install_pack(meta: Dictionary, code: String) -> int:
+func install_pack(meta: Dictionary, code: String, icons: Dictionary = {}) -> int:
 	var raw = pack_code_data(code)
 	var pid = str(meta.get("id", ""))
 	if not raw is Dictionary or pid == "" or clean_suffix(pid) != pid:
@@ -1318,6 +1318,7 @@ func install_pack(meta: Dictionary, code: String) -> int:
 	var d = normalize_layer(raw)
 	_rekey_sets(d, pid)
 	_write_icons(raw.get("icons"))
+	_write_icons(icons)
 	capture()
 	var old = packs[pid].data if packs.has(pid) else null
 	var m = meta.duplicate()

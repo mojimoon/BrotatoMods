@@ -17,6 +17,10 @@ const MAX_DEPTH = 24
 var mod = null
 var main = null
 var wave_over := true
+# 敌袭结束（计时器到点）到离开战斗场景之间的清场阶段：自动拾取的消耗品、结算升级等事件仍会触发蓝图，
+# 但不再走计时 / 状态 / 每帧扳机，也不执行作用于战场的效果（爆炸、伤害、生成敌人……，见 FIELD_PAYLOADS）
+var cleaning := false
+const FIELD_PAYLOADS = ["damage", "explode", "hp_dmg", "ignite", "slow", "vuln", "charm", "spawn", "fruit", "slow_time"]
 # 每个玩家：[{effect, g, by_id, st: {节点 id: 状态}, granted: [本波获得的效果]}]
 var entries: Array = [[], [], [], []]
 var _elapsed := 0.0
@@ -36,6 +40,7 @@ func _ready() -> void:
 func start_wave(p_main: Node) -> void:
 	main = p_main
 	wave_over = false
+	cleaning = false
 	_elapsed = 0.0
 	_wave_serial += 1
 	rebuild_all()
@@ -47,10 +52,21 @@ func start_wave(p_main: Node) -> void:
 			pl._shift_timer.wait_time = max(0.2, pl._shift_timer.wait_time + float(extra))
 
 
-func end_wave() -> void:
+# 敌袭结束（原版 _on_WaveTimer_timeout 之前）：撤销状态扳机与持续 N 秒的效果，进入清场阶段
+func begin_cleanup() -> void:
+	if wave_over or cleaning:
+		return
+	cleaning = true
 	_wave_serial += 1
-	wave_over = true
 	_spawn_queue = []
+	_revert_states()
+	for rec in _timed_list:
+		_revert(rec.p, rec.u)
+		rec.u = []
+	_timed_list = []
+
+
+func _revert_states() -> void:
 	for p in entries.size():
 		for en in entries[p]:
 			for id in en.st:
@@ -66,22 +82,36 @@ func end_wave() -> void:
 				st.fired = 0
 				st.count = 0
 				st.acc = 0.0
+
+
+# 本波结束：离开战斗场景时（extensions/main.gd 的 _exit_tree）。completed：打完了这一波（进入过清场阶段）；
+# 中途退出 / 死亡只撤销本波获得的效果，不执行待定的道具变化、不检查解锁
+func end_wave(completed: bool = true) -> void:
+	_wave_serial += 1
+	wave_over = true
+	cleaning = false
+	_spawn_queue = []
+	_revert_states()
+	for p in entries.size():
+		for en in entries[p]:
 			_revert(p, en.granted)
 			en.granted = []
 	for rec in _timed_list:
 		_revert(rec.p, rec.u)
 		rec.u = []
 	_timed_list = []
-	_flush_transforms()
-	# 中途退出（_exit_tree）不算打完这一波
-	if mod != null and is_inside_tree():
+	if completed:
+		_flush_transforms()
+	else:
+		_transforms = []
+	if completed and mod != null and is_inside_tree():
 		mod.check_unlocks()
 	main = null
 
 
 func _exit_tree() -> void:
 	if not wave_over:
-		end_wave()
+		end_wave(cleaning)
 
 
 # 收集玩家角色、道具、武器上的全部蓝图效果（保留已有节点状态）
@@ -484,6 +514,8 @@ func _hp_pct(p: int) -> float:
 # 效果
 # ============================================================
 func _execute(en: Dictionary, n: Dictionary, p: int, ctx: Dictionary) -> void:
+	if cleaning and n.kind in FIELD_PAYLOADS:
+		return
 	n = _resolved(en, n, p, ctx)
 	var hp_before = RunData.get_player_max_health(p)
 	var stat = str(_param(n, "stat", ""))
@@ -1139,7 +1171,7 @@ func _player_pos(p: int):
 # 轮询：状态扳机、每隔 N 秒、计步
 # ============================================================
 func _physics_process(delta: float) -> void:
-	if wave_over or main == null or not is_instance_valid(main):
+	if wave_over or cleaning or main == null or not is_instance_valid(main):
 		return
 	_elapsed += delta
 	if not _spawn_queue.empty():

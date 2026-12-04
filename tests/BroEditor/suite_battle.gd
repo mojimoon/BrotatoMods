@@ -15,6 +15,7 @@ func test_85_battle_graph() -> void:
 		["wave_start", {}, "perm_stat", {"stat": "stat_engineering", "value": 3}],
 		["enemy_hit", {}, "vuln", {"pct": 25, "secs": 30}],
 		["on_explode", {}, "add_gold", {"value": 500}],
+		["consumable", {}, "perm_stat", {"stat": "stat_harvesting", "value": 4}],
 	]
 	for pr in pairs:
 		GE.add_link(g, GE.add_node(g, pr[0], Vector2.ZERO, pr[1]), GE.add_node(g, pr[2], Vector2.ZERO, pr[3]))
@@ -111,9 +112,25 @@ func test_85_battle_graph() -> void:
 		_eq(ex.scale, fx_scale, "shared vanilla explosion untouched")
 	main._on_WaveTimer_timeout()
 	yield(_frames(2), "completed")
-	_check(m.runtime.wave_over, "wave end stops runtime")
+	_check(m.runtime.cleaning and not m.runtime.wave_over, "wave end enters the clean-up phase")
+	# 清场阶段自动拾取的消耗品仍触发蓝图（暴食 / 农夫拆解后的"拾取消耗品"）；作用于战场的效果不执行
+	var harv0 = rd.get_player_effect(Keys.stat_harvesting_hash, 0)
+	var cons = main.get_node_from_pool(main._consumable_pool_id, main._consumables_container)
+	if cons == null:
+		cons = main.consumable_scene.instance()
+		main._consumables_container.add_child(cons)
+	cons.consumable_data = isvc.get_consumable_for_tier(Tier.COMMON)
+	cons.already_picked_up = false
+	main._consumables.push_back(cons)
+	main.on_consumable_picked_up(cons, 0)
+	_eq(rd.get_player_effect(Keys.stat_harvesting_hash, 0), harv0 + 4, "consumable picked up while cleaning up fires")
+	var n_ex = main._explosions.get_child_count()
+	m.runtime._execute({"params": {}}, {"kind": "explode", "params": {"damage": 10}}, 0, {"pos": player.global_position, "target": null, "hold": null, "info": {}})
+	yield(_frames(2), "completed")
+	_eq(main._explosions.get_child_count(), n_ex, "no explosions while cleaning up")
 	var _b = tree.change_scene(MenuData.character_selection_scene)
 	yield(_frames(4), "completed")
+	_check(m.runtime.wave_over and not m.runtime.cleaning, "leaving the battle ends the wave")
 
 
 # 魅惑、生成敌人、武器损坏（战斗中）

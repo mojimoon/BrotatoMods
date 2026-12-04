@@ -30,9 +30,25 @@ func get_gold_value(entity_type: int, args: Entity.DieArgs, base_value: float, u
 	return value * (1.0 + best / 100.0)
 
 
+# 敌袭结束后的清场阶段（自动拾取消耗品、结算升级）也返回运行时：这期间的拾取、治疗、升级仍触发蓝图
 func _be_rt():
 	var m = BEMain.get_mod()
 	return m.runtime if m != null and m.runtime != null and not m.runtime.wave_over else null
+
+
+# 离开战斗场景（进商店、结束一局、中途退出）时才结束本波
+func _exit_tree() -> void:
+	var rt = _be_rt()
+	if rt != null and rt.main == self:
+		rt.end_wave(rt.cleaning and not _is_wave_failed and not _is_run_lost)
+
+
+# 清场（打完一波、死亡、失败）开始：撤销状态扳机，之后不再执行作用于战场的效果
+func clean_up_room() -> void:
+	var rt = _be_rt()
+	if rt != null:
+		rt.begin_cleanup()
+	.clean_up_room()
 
 
 func _on_EntitySpawner_players_spawned(players: Array) -> void:
@@ -159,7 +175,7 @@ func on_consumable_picked_up(consumable: Node, player_index: int) -> void:
 	var data = consumable.consumable_data
 	.on_consumable_picked_up(consumable, player_index)
 	var rt = _be_rt()
-	if rt != null and not was_picked and not _cleaning_up:
+	if rt != null and not was_picked:
 		rt.fire("consumable", player_index, pos)
 		if data != null and (data.my_id_hash == Keys.consumable_item_box_hash or data.my_id_hash == Keys.consumable_legendary_item_box_hash):
 			rt.fire("crate", player_index, pos)
@@ -185,5 +201,5 @@ func _on_WaveTimer_timeout() -> void:
 	if rt != null:
 		for p in RunData.get_player_count():
 			rt.fire("wave_end", p)
-		rt.end_wave()
+		rt.begin_cleanup()
 	._on_WaveTimer_timeout()

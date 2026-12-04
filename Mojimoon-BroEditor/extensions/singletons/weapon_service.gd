@@ -14,7 +14,7 @@ func explode(effect: ExplodingEffect, args: WeaponServiceExplodeArgs) -> Node:
 	if bp or args.from_player_index < 0:
 		return instance
 	var m = Engine.get_main_loop().root.get_node_or_null("/root/ModLoader/Mojimoon-BroEditor")
-	if m != null and m.runtime != null and not m.runtime.wave_over:
+	if m != null and m.runtime != null and not m.runtime.wave_over and not m.runtime.cleaning:
 		m.runtime.fire("on_explode", args.from_player_index, args.pos)
 	return instance
 

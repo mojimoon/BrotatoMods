@@ -1580,11 +1580,21 @@ func test_195_share_tab() -> void:
 	m.capture()
 	c._refresh_deps()
 	_check(c._sprites_cb.visible and c._sprites_cb.pressed and c._sprites_cb.text.find("1") >= 0, "sprite option shown: " + c._sprites_cb.text)
-	var sd = m.unpack(c.upload_body().code.substr(m.ALL_PREFIX.length()))
-	_check(sd.items[iid].get("sprite") == sv and sd.icons.has(sv.substr(5)), "sprite uploaded by default")
+	var sb = c.upload_body()
+	var sd = m.unpack(sb.code.substr(m.ALL_PREFIX.length()))
+	_check(sd.items[iid].get("sprite") == sv and sd.files.has(sv.substr(5)) and not sd.has("icons"), "sprite uploaded by default, as a separate file")
+	_check(sv.substr(5) in sb.files, "file list sent with the upload")
+	# 贴图单独上传：服务端返回 missing 后逐张 PUT
+	var fname = sv.substr(5)
+	ui.test_cloud["POST /packs"] = [200, JSON.print({"id": "sprpack333", "token": "tok3", "missing": [fname]})]
+	ui.test_cloud["PUT /packs/sprpack333/files/" + fname] = [200, JSON.print({"ok": true})]
+	c.upload()
+	_eq(c._status.text, tr("BE_CLOUD_UPLOADED").replace("{0}", "My Pack"), "textures uploaded after the pack")
+	c._uploads.packs.pop_front()
+	ui.test_cloud["POST /packs"] = [200, JSON.print({"id": "newpack222", "token": "tok"})]
 	c._sprites_cb.pressed = false
 	sd = m.unpack(c.upload_body().code.substr(m.ALL_PREFIX.length()))
-	_check(not sd.items[iid].has("sprite") and not sd.get("icons", {}).has(sv.substr(5)), "sprite left out when unchecked")
+	_check(not sd.items[iid].has("sprite") and not fname in sd.get("files", []), "sprite left out when unchecked")
 	_check(not c._uploads.sprites, "choice remembered")
 	c._sprites_cb.pressed = true
 	m.item_profiles[iid].sprite = ""
@@ -1630,12 +1640,19 @@ func test_195_share_tab() -> void:
 	pack2.updated = 99
 	m.set_pack_enabled("abcdefghij", false)
 	ui.test_cloud["GET /packs?ids=abcdefghij"] = [200, JSON.print({"packs": [pack2]})]
-	ui.test_cloud["GET /packs/abcdefghij"] = [200, m.ALL_PREFIX + m.pack({"items": {it: {"price": 9}, it2: {"price": 5}}})]
+	# 包里的贴图单独下载：本机没有的才请求
+	var dl = "be_test_dl_%d.png" % OS.get_unix_time()
+	ui.test_cloud["GET /packs/abcdefghij"] = [200, m.ALL_PREFIX + m.pack({"items": {it: {"price": 9}, it2: {"price": 5}}, "files": [dl]})]
+	ui.test_cloud["GET /packs/abcdefghij/files/" + dl] = [200, "PNGDATA0123456789"]
 	ui.set_kind("share")
 	c._on_tab("installed")
 	_check(c.outdated("abcdefghij"), "author's edit detected")
 	c.update_pack("abcdefghij")
 	_check(not c.outdated("abcdefghij"), "pack updated")
+	var fdl = File.new()
+	_check(fdl.open(m.ICON_DIR + dl, File.READ) == OK and fdl.get_buffer(fdl.get_len()).get_string_from_utf8() == "PNGDATA0123456789", "pack texture downloaded")
+	fdl.close()
+	Directory.new().remove(m.ICON_DIR + dl)
 	_check(not m.item_profiles.has(it) and m.item_profiles[it2].price == 5, "update keeps disabled entries, enables new ones")
 	m.set_pack_enabled("abcdefghij", true)
 	_eq(m.item_profiles[it].price, 9, "updated content used")

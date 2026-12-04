@@ -18,7 +18,9 @@ const LEFT_COLUMNS = 5
 const MAX_TITLE = 60
 const MAX_AUTHOR = 40
 const MAX_DESC = 500
-const MAX_CODE = 512 * 1024
+const MAX_CODE = 2 * 1024 * 1024
+const MAX_FILE = 4 * 1024 * 1024
+const MAX_FILES = 100
 const PAGES = ["browse", "installed", "upload", "mine"]
 
 var ui = null
@@ -134,6 +136,21 @@ func _request(path: String, method: int, body: String, headers: Array, cb: Strin
 	add_child(h)
 	h.connect("request_completed", self, "_on_request_done", [h, cb, binds])
 	if h.request(API + path, PoolStringArray(headers + ["User-Agent: BroEditor/" + _mod_version()]), true, method, body) != OK:
+		h.queue_free()
+		callv(cb, [-1, PoolByteArray()] + binds)
+
+
+# 正文为原始字节的请求（上传贴图）
+func _request_raw(path: String, method: int, body: PoolByteArray, headers: Array, cb: String, binds: Array = []) -> void:
+	if test_responses != null:
+		var r = test_responses.get(_method_name(method) + " " + path, [404, ""])
+		callv(cb, [r[0], str(r[1]).to_utf8()] + binds)
+		return
+	var h = HTTPRequest.new()
+	h.timeout = 120
+	add_child(h)
+	h.connect("request_completed", self, "_on_request_done", [h, cb, binds])
+	if h.request_raw(API + path, PoolStringArray(headers + ["User-Agent: BroEditor/" + _mod_version()]), true, method, body) != OK:
 		h.queue_free()
 		callv(cb, [-1, PoolByteArray()] + binds)
 
@@ -424,9 +441,39 @@ func _on_code(code: int, body: PoolByteArray, p: Dictionary) -> void:
 	if code != 200:
 		_net_error(code)
 		return
+	var text = body.get_string_from_utf8()
+	var raw = BEMain.pack_code_data(text)
+	var need = []
+	if raw is Dictionary and raw.get("files") is Array:
+		for name in raw.files:
+			if str(name).is_valid_filename() and not File.new().file_exists(BEMain.ICON_DIR + str(name)):
+				need.push_back(str(name))
+	_fetch_files(p, text, need, {})
+
+
+# 包里的贴图单独存放（分享码里只有文件名）：逐张下载本机没有的，再安装；某张下载失败时跳过（显示基底外观）
+func _fetch_files(p: Dictionary, text: String, need: Array, got: Dictionary) -> void:
+	if need.empty():
+		_install(p, text, got)
+		return
+	set_status(ui.tr("BE_CLOUD_LOADING") + " " + str(got.size() + 1) + "/" + str(got.size() + need.size()))
+	var name = need.pop_front()
+	_request("/packs/" + str(p.id) + "/files/" + name, HTTPClient.METHOD_GET, "", [], "_on_file", [p, text, need, got, name])
+
+
+func _on_file(code: int, body: PoolByteArray, p: Dictionary, text: String, need: Array, got: Dictionary, name: String) -> void:
+	got[name] = Marshalls.raw_to_base64(body) if code == 200 and body.size() > 8 else ""
+	_fetch_files(p, text, need, got)
+
+
+func _install(p: Dictionary, text: String, files: Dictionary) -> void:
+	var icons = {}
+	for name in files:
+		if files[name] != "":
+			icons[name] = files[name]
 	var id = str(p.id)
 	var updating = _mod.packs.has(id)
-	var n = _mod.install_pack(p, body.get_string_from_utf8())
+	var n = _mod.install_pack(p, text, icons)
 	if n < 0:
 		set_status(ui.tr("BE_CLOUD_IMPORT_FAILED"))
 		return
@@ -1094,21 +1141,37 @@ func upload_body():
 	if _sel.empty():
 		return body
 	var data = _bundle()
+	# 导入的图片（图标、贴图）不放进分享码：只留文件名，上传后逐张单独上传（见 _upload_files）
+	var names = []
+	for name in data.get("icons", {}):
+		var f = File.new()
+		if f.open(BEMain.ICON_DIR + str(name), File.READ) != OK:
+			continue
+		if f.get_len() > MAX_FILE:
+			f.close()
+			return "BE_CLOUD_TOO_LARGE"
+		f.close()
+		names.push_back(str(name))
+	names.sort()
+	data.erase("icons")
+	if not names.empty():
+		data.files = names
 	var code = BEMain.ALL_PREFIX + BEMain.pack(data)
-	if code.length() > MAX_CODE:
+	if code.length() > MAX_CODE or names.size() > MAX_FILES:
 		return "BE_CLOUD_TOO_LARGE"
 	var kinds = []
 	for k in BEMain.KINDS:
 		if data.has(BEMain.BUNDLE_KEYS[k]) or k == "weapon" and data.has("families"):
 			kinds.push_back(k)
-	var names = []
+	var unit_names = []
 	for u in _sel:
-		names.push_back(_mod.unit_name(u[0], u[1], _mod.unit_value(_mod.own, u[0], u[1])))
+		unit_names.push_back(_mod.unit_name(u[0], u[1], _mod.unit_value(_mod.own, u[0], u[1])))
 	if code != _edit_code:
 		body.code = code
 		body.kinds = kinds
-		body.contents = PoolStringArray(names).join(", ")
+		body.contents = PoolStringArray(unit_names).join(", ")
 		body.n = _sel.size()
+		body.files = names
 	return body
 
 
@@ -1136,7 +1199,38 @@ func _on_uploaded(code: int, body: PoolByteArray, title: String) -> void:
 	_uploads.packs.push_front({"id": str(r.id), "token": str(r.get("token", "")), "title": title, "created": OS.get_unix_time()})
 	_save_uploads()
 	_packs = []
-	set_status(ui.tr("BE_CLOUD_UPLOADED").replace("{0}", title))
+	_upload_files(str(r.id), str(r.get("token", "")), _missing(r), 0, ui.tr("BE_CLOUD_UPLOADED").replace("{0}", title))
+
+
+static func _missing(r: Dictionary) -> Array:
+	var out = []
+	for name in r.get("missing", []) if r.get("missing") is Array else []:
+		if str(name).is_valid_filename():
+			out.push_back(str(name))
+	return out
+
+
+# 逐张上传服务端还没有的贴图（创建 / 修改之后）；全部完成后显示 done。
+# 中途失败：包已创建 / 修改，缺的贴图下次修改这个包时补传（服务端返回的 missing）
+func _upload_files(id: String, token: String, names: Array, i: int, done: String) -> void:
+	if i >= names.size():
+		set_status(done)
+		return
+	var f = File.new()
+	if f.open(BEMain.ICON_DIR + names[i], File.READ) != OK:
+		_upload_files(id, token, names, i + 1, done)
+		return
+	var bytes = f.get_buffer(f.get_len())
+	f.close()
+	set_status(ui.tr("BE_CLOUD_UPLOADING") + " " + str(i + 1) + "/" + str(names.size()))
+	_request_raw("/packs/" + id + "/files/" + names[i], HTTPClient.METHOD_PUT, bytes, ["Content-Type: image/png", "X-Token: " + token], "_on_file_put", [id, token, names, i, done])
+
+
+func _on_file_put(code: int, _body: PoolByteArray, id: String, token: String, names: Array, i: int, done: String) -> void:
+	if code != 200:
+		_net_error(code)
+		return
+	_upload_files(id, token, names, i + 1, done)
 
 
 # ============================================================
@@ -1198,7 +1292,7 @@ func _on_edit_code(code: int, body: PoolByteArray, p: Dictionary) -> void:
 		refresh()
 
 
-func _on_edited(code: int, _body: PoolByteArray, p: Dictionary, title: String) -> void:
+func _on_edited(code: int, body: PoolByteArray, p: Dictionary, title: String) -> void:
 	if code == 429:
 		set_status(ui.tr("BE_CLOUD_RATE_LIMITED"))
 		return
@@ -1209,10 +1303,10 @@ func _on_edited(code: int, _body: PoolByteArray, p: Dictionary, title: String) -
 	_save_uploads()
 	_thumbs.erase(str(p.id))
 	_packs = []
-	set_status(ui.tr("BE_CLOUD_SAVED").replace("{0}", title))
 	if _edit == p:
 		_leave_edit()
 		set_page("mine")
+	_upload_files(str(p.id), str(p.token), _missing(_json(body)), 0, ui.tr("BE_CLOUD_SAVED").replace("{0}", title))
 
 
 # ============================================================

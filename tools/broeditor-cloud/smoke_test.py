@@ -13,7 +13,7 @@ PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
 
 
 def call(method, path, body=None, headers=None):
-    data = json.dumps(body).encode() if body is not None else None
+    data = body if isinstance(body, bytes) else (json.dumps(body).encode() if body is not None else None)
     req = urllib.request.Request(BASE + path, data=data, method=method, headers={"content-type": "application/json", "user-agent": "BroEditor-smoke", **(headers or {})})
     try:
         with urllib.request.urlopen(req) as r:
@@ -52,8 +52,26 @@ try:
     assert call("GET", "/packs/" + pid + "?peek") == (200, b"BEA:zdef")
     p = json.loads(call("GET", "/packs?q=" + pid)[1])["packs"][0]
     assert (p["kinds"], p["contents"], p["n"], p["title"]) == ("item", "Smoke Item", 2, "smoke edited"), p
+    # 贴图单独存放：列表 -> missing -> 逐张 PUT -> GET；不在列表里的不能上传；改列表删掉旧的
+    tok = {"x-token": up["token"]}
+    st, raw = call("PUT", "/packs/" + pid, {"files": ["a_1.png", "b_2.png"]}, headers=tok)
+    assert st == 200 and sorted(json.loads(raw)["missing"]) == ["a_1.png", "b_2.png"], (st, raw)
+    assert call("PUT", "/packs/" + pid + "/files/a_1.png", PNG, headers={"x-token": "wrong"})[0] == 403
+    assert call("PUT", "/packs/" + pid + "/files/c_3.png", PNG, headers=tok)[0] == 400
+    assert call("PUT", "/packs/" + pid + "/files/a_1.png", b"notapng", headers=tok)[0] == 400
+    assert call("PUT", "/packs/" + pid + "/files/a_1.png", PNG, headers=tok)[0] == 200
+    assert call("GET", "/packs/" + pid + "/files/a_1.png") == (200, PNG)
+    st, raw = call("PUT", "/packs/" + pid, {"title": "smoke edited"}, headers=tok)
+    assert json.loads(raw)["missing"] == ["b_2.png"], raw
+    st, raw = call("PUT", "/packs/" + pid, {"files": ["b_2.png"]}, headers=tok)
+    assert json.loads(raw)["missing"] == ["b_2.png"], raw
+    assert call("GET", "/packs/" + pid + "/files/a_1.png")[0] == 404
+    assert call("PUT", "/packs/" + pid + "/files/b_2.png", PNG, headers=tok)[0] == 200
+    big = PNG + b"0" * (4 * 1024 * 1024)
+    assert call("PUT", "/packs/" + pid + "/files/b_2.png", big, headers=tok)[0] == 413
 finally:
     st, raw = call("DELETE", "/packs/" + pid, headers={"x-token": up["token"]})
 assert st == 200, (st, raw)
 assert call("GET", "/packs/" + pid)[0] == 404
+assert call("GET", "/packs/" + pid + "/files/b_2.png")[0] == 404
 print("smoke ok")
