@@ -32,6 +32,44 @@ func _init() -> void:
 # 商店：挂一个只监听输入的节点（ui/shop_hook.gd），不扩展商店脚本
 func _ready() -> void:
 	get_tree().connect("node_added", self, "_on_node_added")
+	call_deferred("repair_stale_scenes")	# 扩展脚本都装好之后
+
+
+# 其他 mod 在扩展安装之前就加载了某些场景（如 DebugMenu 的 preload 带进 item_popup → item_description.tscn）时，
+# 缓存里的场景仍引用原版脚本：之后实例化出来的描述都不走扩展（本 mod 与 ImprovedTooltips 等对描述的改动都失效）。
+# 把缓存场景里引用的旧脚本换成路径上当前的脚本（扩展链的末端），效果等同于扩展安装后才加载。
+const STALE_SCENES = {"res://ui/menus/shop/item_description.tscn": "res://ui/menus/shop/item_description.gd"}
+
+
+func repair_stale_scenes() -> int:
+	var fixed = 0
+	for scene_path in STALE_SCENES:
+		if not ResourceLoader.has_cached(scene_path):
+			continue
+		var current = load(STALE_SCENES[scene_path])
+		var ps = load(scene_path)
+		var bundled = ps.get("_bundled") if ps != null else null
+		if not bundled is Dictionary or not bundled.has("variants"):
+			continue
+		var variants = bundled.variants
+		for i in variants.size():
+			if variants[i] is Script and variants[i] != current and _is_base_of(variants[i], current):
+				variants[i] = current
+				fixed += 1
+		if fixed > 0:
+			bundled.variants = variants
+			ps.set("_bundled", bundled)
+			ModLoaderLog.info("repaired stale script in " + scene_path, MOD_ID)
+	return fixed
+
+
+static func _is_base_of(base: Script, s: Script) -> bool:
+	s = s.get_base_script() if s != null else null
+	while s != null:
+		if s == base:
+			return true
+		s = s.get_base_script()
+	return false
 
 
 func _on_node_added(node: Node) -> void:

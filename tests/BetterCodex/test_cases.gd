@@ -1340,7 +1340,7 @@ func test_dps_shop_ui():
 
 func _dps_line(desc) -> String:
 	for n in desc.get_effects().get_children():
-		if n.name.begins_with("BCDpsLine") and not n.is_queued_for_deletion():
+		if n.name.find("BCDpsLine") >= 0 and not n.is_queued_for_deletion():	# 旧行还在等待释放时新行会被自动改名（@BCDpsLine@123）
 			return n.text_descr.bbcode_text
 	return ""
 
@@ -1388,3 +1388,68 @@ func test_dps_meca() -> void:
 		var creal = Dps.totals(0).total
 		_check(abs(csim - creal) < 0.0001 * max(1.0, creal), "meca combine: sim %s vs real %s" % [csim, creal])
 	_setup_player()
+
+
+# 真实战斗场景：波次结束升级时，升级选项有 DPS 变化；选择升级后正常进入商店（曾在正式版崩溃）
+func test_dps_battle_upgrade():
+	_setup_player()
+	_dps_weapons(["weapon_pistol_1", "weapon_knife_1"])
+	for u in ItemService.upgrades:	# 新存档没有解锁升级：抽到 null
+		if u != null and not ProgressData.upgrades_unlocked.has(u.upgrade_id_hash):
+			ProgressData.upgrades_unlocked.push_back(u.upgrade_id_hash)
+	RunData.current_wave = 1
+	ItemService.init_unlocked_pool()
+	TempStats.reset()
+	# 其他 mod 提前加载了描述场景时（DebugMenu 的 preload），mod_main 会把缓存场景里的旧脚本换掉：描述都走扩展
+	var fresh = load("res://ui/menus/ingame/item_panel_ui.tscn").instance()
+	_check(fresh.get_node("%ItemDescription").has_method("_bc_add_mutation_preview"), "item descriptions use the extended script")
+	fresh.free()
+	print("watch begin")
+	var _e = tree.change_scene("res://main.tscn")
+	yield(_wait(10), "completed")
+	var main = tree.current_scene
+	var player = main._players[0]
+	player.disable_hurtbox()
+	RunData.add_xp(int(RunData.get_next_level_xp_needed(0)) + 1, 0)
+	yield(_wait(2), "completed")
+	main._wave_timer.start(0.2)
+	var ui = null
+	for i in 600:
+		yield(tree, "idle_frame")
+		if main._upgrades_ui.visible:
+			ui = main._upgrades_ui
+			break
+	_check(ui != null, "upgrades ui shown")
+	if ui != null:
+		yield(_wait(10), "completed")
+		var cards = []
+		for n in _all(ui):
+			if n is UpgradeUI and n.is_visible_in_tree():
+				cards.push_back(n)
+		_check(cards.size() > 0, "upgrade cards")
+		var forced = []	# 随机抽到的升级未必影响 DPS：换成会影响的
+		for u in ItemService.upgrades:
+			if u != null and u.my_id in ["upgrade_attack_speed_1", "upgrade_ranged_damage_1", "upgrade_percent_damage_1", "upgrade_crit_chance_1"]:
+				forced.push_back(u)
+		for i in min(cards.size(), forced.size()):
+			cards[i].set_upgrade(forced[i], 0)
+		yield(_wait(2), "completed")
+		var lines = 0
+		var texts = []
+		for c in cards:
+			var l = _dps_line(c._upgrade_description)
+			texts.push_back(c.upgrade_data.my_id + " -> " + l)
+			if l != "":
+				lines += 1
+		print("    upgrades: ", texts)
+		_check(forced.size() > 0 and lines >= min(cards.size(), forced.size()), "dps line on every dps upgrade: %s" % str(texts))
+		cards[0]._on_ChooseButton_pressed()
+		for i in 300:
+			yield(tree, "idle_frame")
+			if tree.current_scene == null or tree.current_scene.filename != "res://main.tscn":
+				break
+		_check(tree.current_scene != null and tree.current_scene.filename in ["res://ui/menus/shop/shop.tscn", "res://ui/menus/shop/coop_shop.tscn"], "went on to the shop: %s" % (tree.current_scene.filename if tree.current_scene else "null"))
+	print("watch end")
+	yield(_wait(5), "completed")
+	var _b = tree.change_scene(MenuData.character_selection_scene)
+	yield(_wait(5), "completed")
