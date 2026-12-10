@@ -33,7 +33,7 @@
 - **Better shop**:
   - Right-click an item or weapon (or hover it and press **C**, gamepad **R3**) to open it in the codex. If an owned cursed or mecha item or weapon is opened, it also shows its actual strength.
   - Mutation preview is appended to descriptions of the character and items. If mutation fruits cannot drop yet, a hint in the bottom-left corner shows how many more items are needed.
-  - **DPS change**: preview how much shop/crate items and upgrades change your total DPS, or how much combining / replacing a weapon changes your total DPS. Supports co-op!
+  - **DPS change**: preview how much items, combining/upgrading weapons and upgrades change your total DPS. Supports co-op!
 - **Better performance**: reduces the codex opening time to about 10 ms.
 - Dependency-free. Supports all 13 game languages. Compatible with mods like ImprovedTooltips and BroEditor.
 
@@ -81,7 +81,7 @@ If you like this mod, please consider liking, favoriting and sharing it, thank y
 [list]
 [*]Right-click an item or weapon (or hover it and press [b]C[/b], gamepad [b]R3[/b]) to open it in the codex. If an owned cursed or mecha item or weapon is opened, it also shows its actual strength.
 [*]Mutation preview is appended to descriptions of the character and items. If mutation fruits cannot drop yet, a hint in the bottom-left corner shows how many more items are needed.
-[*][b]DPS change[/b]: preview how much shop/crate items and upgrades change your total DPS, or how much combining / replacing a weapon changes your total DPS. Supports co-op!
+[*][b]DPS change[/b]: preview how much items, combining/upgrading weapons and upgrades change your total DPS. Supports co-op!
 [/list]
 [*][b]Better performance[/b]: reduces the codex opening time to about 10 ms.
 [*]Dependency-free. Supports all 13 game languages. Compatible with mods like ImprovedTooltips and BroEditor.
@@ -114,6 +114,10 @@ You can also click [b]Settings[/b] in the item / weapon codex to customize your 
 Mutation preview in the shop
 
 ![](../img/BetterCodex/bc-en-1.jpg)
+
+Weapon / item DPS preview
+
+![](../img/BetterCodex/bc-en-0.jpg)
 
 Filters, badges and the price calculator
 
@@ -157,7 +161,7 @@ Character tags, banned items and the mutation preview
 - **更好的商店**：
   - 右键商品或已有的武器 / 道具（或悬停后按 **C**，手柄 **R3**），在图鉴里打开它。如果是已有的诅咒或机械化武器 / 道具，还会显示它们的实际强度。
   - 角色和道具还会显示异变预览。还不能掉落异变果时，左下角提示还差几个道具。
-  - **DPS 变化**：可以预览商店、箱子里的武器和道具及选择升级时带来的 DPS 变化，也可以预览合成、替换武器的 DPS 变化。支持多人模式！
+  - **DPS 变化**：预览道具、合成 / 升级武器和升级选择属性的 DPS 影响。支持多人模式！
 - **更好的性能**：大幅度优化了图鉴的打开速度，只需约 10 毫秒。
 - 免依赖设计，支持游戏全部 13 种语言。兼容 ImprovedTooltips 和 BroEditor 等 mod。
 
@@ -204,7 +208,7 @@ Character tags, banned items and the mutation preview
 [list]
 [*]右键商品或已有的武器 / 道具（或悬停后按 [b]C[/b]，手柄 [b]R3[/b]），在图鉴里打开它。如果是已有的诅咒或机械化武器 / 道具，还会显示它们的实际强度。
 [*]角色和道具还会显示异变预览。还不能掉落异变果时，左下角提示还差几个道具。
-[*][b]DPS 变化[/b]：商店、箱子里的武器和道具及选择升级时带来的 DPS 变化，也可以预览合成、替换武器的 DPS 变化。支持多人模式！
+[*][b]DPS 变化[/b]：预览道具、合成 / 升级武器和升级选择属性的 DPS 影响。支持多人模式！
 [/list]
 [*][b]更好的性能[/b]：大幅度优化了图鉴的打开速度，只需约 10 毫秒。
 [*]免依赖设计，支持游戏全部 13 种语言。兼容 ImprovedTooltips 和 BroEditor 等 mod。
@@ -239,6 +243,10 @@ Character tags, banned items and the mutation preview
 商店里的异变预览
 
 ![](../img/BetterCodex/bc-zh-1.jpg)
+
+道具 / 武器 DPS 预览
+
+![](../img/BetterCodex/bc-zh-0.jpg)
 
 筛选、角标与价格计算
 
