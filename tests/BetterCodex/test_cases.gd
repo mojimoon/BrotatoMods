@@ -990,19 +990,72 @@ func test_mutation_preview_modes() -> void:
 	var c = RunData.players_data[0].current_character
 	RunData.players_data[0].items = [c]
 	RunData.bc_reset_mutable_counts()
-	for mode in ["detail", "brief"]:
-		m.settings.mut_preview = mode
-		_check(not Hook.mutation_preview_on(), mode + ": off when the fruit can't drop")
+	m.settings.mut_when = "fruit"
+	_check(not Hook.mutation_preview_on(), "fruit: off when the fruit can't drop")
+	m.settings.mut_when = "evo"
+	_check(Hook.mutation_preview_on(), "evo <= 0: on without enough items")
+	_set_stat(Keys.stat_evolution_hash, 5)
+	_check(not Hook.mutation_preview_on(), "evo > 0: off")
+	_set_stat(Keys.stat_evolution_hash, 0)
 	for id in ["item_alien_eyes", "item_baby_elephant", "item_coffee"]:
 		RunData.add_item(_item(id), 0)
-	for mode in ["detail", "brief"]:
-		m.settings.mut_preview = mode
-		_check(Hook.mutation_preview_on(), mode + ": on when the fruit can drop")
-	m.settings.mut_preview = "off"
-	_check(not Hook.mutation_preview_on(), "off")
-	m.settings.mut_preview = "detail"
+	m.settings.mut_when = "fruit"
+	_check(Hook.mutation_preview_on(), "fruit: on when the fruit can drop")
+	m.settings.mut_on = false
+	_check(not Hook.mutation_preview_on(), "switched off")
+	m.settings.mut_on = true
 	RunData.players_data[0].items = [c]
 	RunData.bc_reset_mutable_counts()
+
+
+# 旧的单个设置 mut_preview 转成开关 / 显示风格 / 显示条件
+func test_mutation_settings_migration() -> void:
+	var saved = m.settings.duplicate()
+	var f = File.new()
+	var cases = {"default": [true, "standard", "fruit"], "evo": [true, "standard", "evo"], "off": [false, "standard", "fruit"], "detail": [true, "standard", "fruit"], "brief": [true, "brief", "fruit"]}
+	for old in cases:
+		f.open(m.SETTINGS_PATH, File.WRITE)
+		f.store_string(to_json({"mut_preview": old}))
+		f.close()
+		m.settings = saved.duplicate()
+		m._load_settings()
+		_eq([m.settings.mut_on, m.settings.mut_style, m.settings.mut_when], cases[old], "old " + old)
+		_check(not m.settings.has("mut_preview"), "old key dropped")
+	m.settings = saved
+	m.save_settings()
+
+
+# 旧版：效果行不动，区块里列出可复制与可清除；ImprovedTooltips 的旧版 tooltip（整段文字）下同样显示
+func test_mutation_legacy_style():
+	if Preview.dlc(Preview.DLC2) == null:
+		return
+	var text_node = tree.root.get_node_or_null("Text")
+	var it_legacy = text_node != null and "_wl_settings" in text_node
+	var old_it = text_node._wl_settings.get("use_legacy_tooltips") if it_legacy else null
+	for it_mode in ([false, true] if it_legacy else [false]):
+		if it_legacy:
+			text_node._wl_settings["use_legacy_tooltips"] = it_mode
+		var desc = load("res://ui/menus/shop/item_description.tscn").instance()
+		tree.root.add_child(desc)
+		var pick = _item("item_coffee")
+		desc.set_item(pick, 0)
+		yield(_wait(1), "completed")
+		var View = load(DIR + "ui/mutation_view.gd")
+		View.build(desc.get_effects(), pick, 60, 0)
+		yield(_wait(1), "completed")
+		_check(_has_mut_preview(desc), "legacy (IT legacy=%s): section shown" % it_mode)
+		var labels = []
+		for n in desc.get_effects().get_children():
+			if n is Label:
+				labels.push_back(n.text)
+		_check(labels.has(TranslationServer.translate("BC_MUT_REMOVE")), "legacy (IT legacy=%s): removable section: %s" % [it_mode, labels])
+		desc.queue_free()
+		yield(_wait(1), "completed")
+	if it_legacy:
+		if old_it == null:
+			text_node._wl_settings.erase("use_legacy_tooltips")
+		else:
+			text_node._wl_settings["use_legacy_tooltips"] = old_it
 
 
 # 详细 / 简洁：可复制 / 可清除标在原效果行末尾（绿色）；“异变显示不可复制 / 清除”另标不可的（灰色）

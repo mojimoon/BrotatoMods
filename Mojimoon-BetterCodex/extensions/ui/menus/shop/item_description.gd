@@ -31,6 +31,10 @@ func _bc_add_mutation_preview(item_data, player_index: int) -> void:
 		return
 	var evolution = int(abs(RunData.get_player_effect(Keys.stat_evolution_hash, player_index)))
 	var m = get_node_or_null("/root/ModLoader/Mojimoon-BetterCodex")
-	var mode = str(m.settings.get("mut_preview", "detail")) if m != null else "detail"
+	var style = str(m.settings.get("mut_style", "standard")) if m != null else "standard"
 	var show_no = m != null and m.settings.get("mut_show_no", false)
-	_bc_script("ui/mutation_view.gd").annotate(self, item_data, evolution, player_index, "brief" if mode == "brief" else "detail", show_no)
+	var View = _bc_script("ui/mutation_view.gd")
+	if style == "legacy":	# 旧版：效果行不动，区块里列出可复制 / 可清除（不依赖效果行怎么渲染，其他改 tooltip 的 mod 下也能用）
+		View.build(get_effects(), item_data, evolution, player_index)
+	else:
+		View.annotate(self, item_data, evolution, player_index, "brief" if style == "brief" else "detail", show_no)

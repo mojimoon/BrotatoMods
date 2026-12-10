@@ -49,8 +49,12 @@ You can also click **Settings** in the item / weapon codex to customize your exp
   - Show bottom-left hint (default: on)
   - Right-click to jump to codex (turn off if you have other mods that use right-click; default: on)
   - Jump to codex hotkey (default: C, gamepad R3)
-  - **Enable mutation preview**: default (when mutation fruits can drop) / evolution <= 0 / off
   - DPS change (shop, upgrades, inventory) (default: on)
+- **Mutation preview** (shop descriptions):
+  - Mutation preview (default: on)
+  - Style: classic (separate sections) / standard (copyable section, "(removable)" after the effect) / compact (tags after each effect) (default: standard)
+  - Show when: mutation possible (mutation fruits can drop) / evolution <= 0 (default: mutation possible)
+  - Also mark what can't be copied / removed (default: off)
 
 
 If you like this mod, please consider liking, favoriting and sharing it, thank you! Comments and suggestions are also very welcome!
@@ -101,8 +105,14 @@ You can also click [b]Settings[/b] in the item / weapon codex to customize your 
 [*]Show bottom-left hint (default: on)
 [*]Right-click to jump to codex (turn off if you have other mods that use right-click; default: on)
 [*]Jump to codex hotkey (default: C, gamepad R3)
-[*][b]Enable mutation preview[/b]: default (when mutation fruits can drop) / evolution <= 0 / off
 [*]DPS change (shop, upgrades, inventory) (default: on)
+[/list]
+[*][b]Mutation preview[/b] (shop descriptions):
+[list]
+[*]Mutation preview (default: on)
+[*]Style: classic (separate sections) / standard (copyable section, "(removable)" after the effect) / compact (tags after each effect) (default: standard)
+[*]Show when: mutation possible (mutation fruits can drop) / evolution <= 0 (default: mutation possible)
+[*]Also mark what can't be copied / removed (default: off)
 [/list]
 
 [pullquote]If you like this mod, please consider liking, favoriting and sharing it, thank you! Comments and suggestions are also very welcome![/pullquote]
@@ -177,8 +187,12 @@ Character tags, banned items and the mutation preview
   - 显示左下角提示（默认：开）
   - 右键跳转图鉴（关掉这个功能可以避免和其他 mod 的右键冲突；默认：开）
   - 跳转图鉴快捷键（默认：C，手柄 R3）
-  - **启用异变预览**：默认（可掉落异变果时）/ 进化 <= 0 / 关
   - DPS 变化（商品 / 升级 / 背包）（默认开）
+- **异变预览**（商店描述）：
+  - 异变预览（默认开）
+  - 显示风格：旧版（单独的区块）/ 标准（可复制区块，效果末尾标“(可清除)”）/ 简洁（效果末尾标注）（默认标准）
+  - 显示条件：可异变（可掉落异变果时）/ 进化 <= 0（默认可异变）
+  - 显示不可复制 / 清除（默认关）
 
 如果你喜欢这个 mod，欢迎点赞、收藏、转发，多谢啦！有问题或建议欢迎在评论区留言！
 
@@ -230,8 +244,14 @@ Character tags, banned items and the mutation preview
 [*]显示左下角提示（默认：开）
 [*]右键跳转图鉴（关掉这个功能可以避免和其他 mod 的右键冲突；默认：开）
 [*]跳转图鉴快捷键（默认：C，手柄 R3）
-[*][b]启用异变预览[/b]： 默认（可掉落异变果时）/ 进化 <= 0 / 关
 [*]DPS 变化（商品 / 升级 / 背包）（默认开）
+[/list]
+[*][b]异变预览[/b]（商店描述）：
+[list]
+[*]异变预览（默认开）
+[*]显示风格：旧版（单独的区块）/ 标准（可复制区块，效果末尾标“(可清除)”）/ 简洁（效果末尾标注）（默认标准）
+[*]显示条件：可异变（可掉落异变果时）/ 进化 <= 0（默认可异变）
+[*]显示不可复制 / 清除（默认关）
 [/list]
 
 [pullquote]如果你喜欢这个 mod，欢迎点赞、收藏、转发，多谢啦！有问题或建议欢迎在评论区留言！[/pullquote]

@@ -41,12 +41,12 @@ func run(p_tree, out: String):
 		if n is ShopItem and n.is_visible_in_tree():
 			cards.push_back(n)
 	var ids = ["item_coffee", "item_baby_elephant", "item_alien_eyes", "item_scared_sausage"]
-	for mode in [["detail", false], ["detail", true], ["brief", false], ["brief", true]]:
-		m.settings.mut_preview = mode[0]
+	for mode in [["legacy", false], ["standard", false], ["standard", true], ["brief", false], ["brief", true]]:
+		m.settings.mut_style = mode[0]
 		m.settings.mut_show_no = mode[1]
 		for i in min(cards.size(), ids.size()):
 			cards[i].set_shop_item(cases._item(ids[i]), 5)
 		yield(_wait(5), "completed")
 		_shot(out, "mut_%s_%s" % [mode[0], "no" if mode[1] else "plain"])
-	m.settings.mut_preview = "detail"
+	m.settings.mut_style = "standard"
 	m.settings.mut_show_no = false

@@ -113,11 +113,15 @@ static func evolution_active() -> bool:
 
 
 # 异变果：需要 DLC2；机械路线（双进化除外）不显示；道具不足时显示进度
-# 是否显示异变预览（商店描述末尾、局内图鉴默认打开）：设置“异变预览”为详细 / 简洁时，可掉落异变果才显示；关 = 不显示、不计算
+# 是否显示异变预览（商店描述末尾、局内图鉴默认打开）：设置“异变预览”关掉时不显示、不计算；
+# 显示条件：可异变 = 可掉落异变果；进化 <= 0 = 有 DLC2、不是强制机械路线、进化 <= 0
 static func mutation_preview_on(p: int = 0) -> bool:
 	var m = Engine.get_main_loop().root.get_node_or_null("ModLoader/Mojimoon-BetterCodex")
-	if m != null and str(m.settings.get("mut_preview", "detail")) == "off":
+	if m != null and not m.settings.get("mut_on", true):
 		return false
+	if m != null and str(m.settings.get("mut_when", "fruit")) == "evo":
+		return evolution_active() and p < RunData.players_data.size() \
+			and not RunData.is_meca_only(p) and RunData.get_player_effect(Keys.stat_evolution_hash, p) <= 0
 	return fruit_can_drop(p)
 
 

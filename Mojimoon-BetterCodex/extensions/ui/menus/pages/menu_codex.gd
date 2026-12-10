@@ -585,14 +585,17 @@ func _bc_apply_bar_font(t) -> void:
 
 # ---- 设置 ----
 
-# 设置分两组：图鉴 / 商店（组名用游戏自己的词）
+# 设置分三组：图鉴 / 商店（组名用游戏自己的词）/ 异变预览
 const BC_TOGGLES_CODEX = [["badge_price", "BC_BADGE_PRICE", true], ["badge_limit", "BC_BADGE_LIMIT", true], ["badge_source", "BC_BADGE_SOURCE", true], ["unlock_all", "BC_UNLOCK_ALL", false], ["char_info", "BC_CHAR_INFO", true]]
-const BC_TOGGLES_SHOP = [["shop_hint", "BC_SHOW_SHOP_HINT", true], ["right_click", "BC_RIGHT_CLICK", true], ["dps", "BC_DPS_SETTING", true], ["mut_show_no", "BC_MUT_SHOW_NO", false]]
-const BC_MUT_MODES = ["detail", "brief", "off"]	# 异变预览（可掉落异变果时）：详细 / 简洁 / 关
+const BC_TOGGLES_SHOP = [["shop_hint", "BC_SHOW_SHOP_HINT", true], ["right_click", "BC_RIGHT_CLICK", true], ["dps", "BC_DPS_SETTING", true]]
+const BC_TOGGLES_MUT = [["mut_on", "BC_MUT_PREVIEW", true], ["mut_show_no", "BC_MUT_SHOW_NO", false]]
+const BC_MUT_STYLES = ["legacy", "standard", "brief"]	# 显示风格：旧版 / 标准 / 简洁
+const BC_MUT_WHENS = ["fruit", "evo"]	# 显示条件：可异变（可掉落异变果）/ 进化 <= 0
 
 var _bc_settings_popup: PopupPanel
 var _bc_hotkey_btn: Button
-var _bc_mut_btn: Button
+var _bc_mut_style_btn: Button
+var _bc_mut_when_btn: Button
 var _bc_capturing := false
 
 
@@ -609,7 +612,7 @@ func _bc_open_settings() -> void:
 		sb.content_margin_right = 4
 		sb.content_margin_top = 2
 		sb.content_margin_bottom = 2
-		for group in [["MENU_CODEX", BC_TOGGLES_CODEX], ["MENU_SHOP", BC_TOGGLES_SHOP]]:
+		for group in [["MENU_CODEX", BC_TOGGLES_CODEX], ["MENU_SHOP", BC_TOGGLES_SHOP], ["BC_MUT_PREVIEW", BC_TOGGLES_MUT]]:
 			var head = Label.new()
 			head.text = tr(group[0])
 			head.add_font_override("font", font)
@@ -617,16 +620,21 @@ func _bc_open_settings() -> void:
 			box.add_child(head)
 			for t in group[1]:
 				box.add_child(_bc_setting_checkbox(t, font, sb))
+				if t[0] == "mut_on":	# 开关下面：显示风格、显示条件（两个循环按钮），然后是“显示不可复制 / 清除”
+					_bc_mut_style_btn = Button.new()
+					_bc_mut_style_btn.add_font_override("font", font)
+					_bc_mut_style_btn.connect("pressed", self, "_bc_on_mut_cycle", ["mut_style"])
+					box.add_child(_bc_mut_style_btn)
+					_bc_mut_when_btn = Button.new()
+					_bc_mut_when_btn.add_font_override("font", font)
+					_bc_mut_when_btn.connect("pressed", self, "_bc_on_mut_cycle", ["mut_when"])
+					box.add_child(_bc_mut_when_btn)
 			if group[0] == "MENU_SHOP":
 				_bc_hotkey_btn = Button.new()
 				_bc_hotkey_btn.add_font_override("font", font)
 				_bc_hotkey_btn.connect("pressed", self, "_bc_on_hotkey_pressed")
 				_bc_hotkey_btn.connect("gui_input", self, "_bc_on_hotkey_input")
 				box.add_child(_bc_hotkey_btn)
-				_bc_mut_btn = Button.new()
-				_bc_mut_btn.add_font_override("font", font)
-				_bc_mut_btn.connect("pressed", self, "_bc_on_mut_mode")
-				box.add_child(_bc_mut_btn)
 		_bc_settings_popup.add_child(box)
 		$root.add_child(_bc_settings_popup)
 	_bc_capturing = false
@@ -652,16 +660,26 @@ func _bc_setting_checkbox(t: Array, font, sb) -> CheckBox:
 
 
 func _bc_update_mut_text() -> void:
-	var mode = str(_bc_setting("mut_preview", "detail"))
-	var value = tr("BC_DETAIL") if mode == "detail" else tr("BC_BRIEF") if mode == "brief" else tr("BC_OFF")
-	_bc_mut_btn.text = "%s: %s" % [tr("BC_MUT_PREVIEW"), value]
+	var style = str(_bc_setting("mut_style", "standard"))
+	var names = {"legacy": tr("BC_MUT_LEGACY"), "standard": tr("BC_MUT_STANDARD"), "brief": tr("BC_BRIEF")}
+	_bc_mut_style_btn.text = "%s: %s" % [tr("BC_MUT_STYLE"), names.get(style, style)]
+	var when = str(_bc_setting("mut_when", "fruit"))
+	_bc_mut_when_btn.text = "%s: %s" % [tr("BC_MUT_WHEN"), tr("BC_MUT_WHEN_FRUIT") if when == "fruit" else "%s <= 0" % tr("STAT_EVOLUTION")]
+	var on = _bc_setting("mut_on", true)
+	_bc_mut_style_btn.disabled = not on
+	_bc_mut_when_btn.disabled = not on
 
 
-# 三项循环：默认 → 进化 <= 0 → 关
-func _bc_on_mut_mode() -> void:
-	var i = BC_MUT_MODES.find(str(_bc_setting("mut_preview", "detail")))
-	_bc_set_setting("mut_preview", BC_MUT_MODES[(i + 1) % BC_MUT_MODES.size()])
+# 显示风格 / 显示条件：点一下换下一个
+func _bc_on_mut_cycle(key: String) -> void:
+	var options = BC_MUT_STYLES if key == "mut_style" else BC_MUT_WHENS
+	var i = options.find(str(_bc_setting(key, options[1] if key == "mut_style" else options[0])))
+	_bc_set_setting(key, options[(i + 1) % options.size()])
 	_bc_update_mut_text()
+	_bc_refresh_mutation()
+
+
+func _bc_refresh_mutation() -> void:
 	var scene = Engine.get_main_loop().current_scene
 	var hook = scene.get_node_or_null("BCShopHook") if scene != null else null
 	if hook != null:
@@ -703,11 +721,14 @@ func _bc_on_setting(on: bool, key: String) -> void:
 			for w in ItemService.weapons:
 				w.is_locked = not ProgressData.weapons_unlocked.has(w.weapon_id_hash)
 		_pop()	# 重新生成列表
-	elif key in ["shop_hint", "right_click", "mut_show_no"]:
+	elif key in ["mut_on", "mut_show_no"]:
+		_bc_update_mut_text()
+		_bc_refresh_mutation()
+	elif key in ["shop_hint", "right_click"]:
 		var scene = Engine.get_main_loop().current_scene	# 暂停菜单里的图鉴不是商店的直接子节点
 		var hook = scene.get_node_or_null("BCShopHook") if scene != null else null
 		if hook != null:
-			hook.refresh_mutation() if key == "mut_show_no" else hook.update_hint()
+			hook.update_hint()
 	elif key == "dps":
 		var scene = Engine.get_main_loop().current_scene
 		var hook = scene.get_node_or_null("BCShopHook") if scene != null else null

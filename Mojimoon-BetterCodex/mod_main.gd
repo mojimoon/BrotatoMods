@@ -12,7 +12,7 @@ const MOD_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
 const SETTINGS_PATH = "user://Mojimoon-BetterCodex.json"
 
 var font_cache := {}	# ui/fonts.gd：按字号缓存的字体
-var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_preview": "detail", "mut_show_no": false, "hotkey": KEY_C, "char_info": true, "dps": true}
+var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_on": true, "mut_style": "standard", "mut_when": "fruit", "mut_show_no": false, "hotkey": KEY_C, "char_info": true, "dps": true}
 var _kept := {}	# 反复 load 的脚本：没人引用时会被卸载，下次 load 要重新编译（extras.gd 连同 preload 约 20 ms）
 
 
@@ -149,8 +149,13 @@ func _load_settings() -> void:
 	if data is Dictionary:
 		for k in data:
 			settings[k] = data[k]
-	if not str(settings.mut_preview) in ["detail", "brief", "off"]:	# 旧选项（默认 / 进化 <= 0）→ 详细
-		settings.mut_preview = "detail"
+	# 旧的单个设置 mut_preview（≤ 1.3.2：默认 / 进化 <= 0 / 关；1.3.3：详细 / 简洁 / 关）拆成开关、显示风格、显示条件
+	if data is Dictionary and data.has("mut_preview") and not data.has("mut_style"):
+		var old = str(data.mut_preview)
+		settings.mut_on = old != "off"
+		settings.mut_when = "evo" if old == "evo" else "fruit"
+		settings.mut_style = "brief" if old == "brief" else "standard"
+	settings.erase("mut_preview")
 
 
 func save_settings() -> void:
