@@ -3,7 +3,8 @@ extends Reference
 # DPS 变化的显示（设置“DPS 变化”，默认开）。计算在 dps.gd（理论值：武器自己的 DPS 只作比较用，变化都按百分比显示）。
 #   商店商品 / 升级 / 箱子里的道具（获得）：道具、升级 → “DPS +x%”；武器 → 武器属性末尾（见 weapon_gain_text）
 #   背包里已有的（弹窗）：武器 → “DPS 58.2 (占 x%)”“回收: DPS -x%”“合成: DPS +x%”；道具 → “回收: DPS -x%”（回收 / 合成用游戏自己的词）
-# 只在局内（商店 / 战斗场景）显示；图鉴、选择界面不显示。机械化的物品不显示（描述空间不够）；DPS 不变的道具不加行。
+# 只在局内（商店 / 战斗场景）显示；图鉴、选择界面不显示；DPS 不变的道具不加行。
+# 机械化的物品照常显示（未选的两个机械化属性不计入）；机械化升级时的属性选择 / 升级预览不显示（预览是未拥有的副本，空间也不够）。
 
 const DPS = preload("res://mods-unpacked/Mojimoon-BetterCodex/dps.gd")
 const LINE_NAME = "BCDpsLine"
@@ -41,7 +42,7 @@ static func context(desc: Node) -> String:
 
 # ItemDescription.set_item 之后调用
 static func decorate(desc, item, p: int, item_count: int = 1) -> void:
-	if item == null or item is CharacterData or item.is_meca or not enabled() or not in_run(p):
+	if item == null or item is CharacterData or not enabled() or not in_run(p):
 		return
 	if not item is WeaponData and not item is ItemData:	# UpgradeData 是 ItemData 的子类
 		return

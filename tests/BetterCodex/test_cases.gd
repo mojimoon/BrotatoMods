@@ -1343,3 +1343,48 @@ func _dps_line(desc) -> String:
 		if n.name.begins_with("BCDpsLine") and not n.is_queued_for_deletion():
 			return n.text_descr.bbcode_text
 	return ""
+
+
+# 机械化：商店里的机械化武器（还没选的两个属性不计入）= 买下后不带属性选项的武器；两把机械化武器合成 = 游戏的合成结果
+func test_dps_meca() -> void:
+	var dlc = Preview.dlc(Preview.DLC2)
+	if dlc == null:
+		print("  (no DLC2: skipped)")
+		return
+	var Dps = load(DIR + "dps.gd")
+	var View = load(DIR + "ui/dps_view.gd")
+	_dps_weapons(["weapon_pistol_1", "weapon_knife_1"])
+	var m0 = dlc.meca_item(_weapon("weapon_smg_1"), 0)
+	var opts = 0
+	var plain = []
+	for e in m0.effects:
+		if e is EffectOption:
+			opts += 1
+		else:
+			plain.push_back(e)
+	_eq(opts, 2, "shop meca weapon has two options")
+	_check(View.weapon_gain_text(m0, 0) != "", "shop meca weapon gets a dps line")
+	var sim = Dps.simulate(0, [], [], [m0]).total
+	var x = m0.duplicate()
+	x.effects = plain
+	RunData.add_weapon(x, 0)
+	Utils.reset_stat_caches()
+	var real = Dps.totals(0).total
+	_check(abs(sim - real) < 0.0001 * max(1.0, real), "meca buy: sim %s vs real %s" % [sim, real])
+	# 两把已有的机械化 SMG 合成
+	_setup_player()
+	_dps_weapons(["weapon_pistol_1"])
+	var a = RunData.add_weapon(x, 0)
+	var b = RunData.add_weapon(x, 0)
+	Utils.reset_stat_caches()
+	var plan = Dps.weapon_combine_plan(a, 0)
+	_check(plan != null and plan.add[0].is_meca, "meca combine plan keeps meca")
+	if plan != null:
+		var csim = Dps.simulate(0, [], [], plan.add, plan.remove).total
+		var partner = RunData.get_combine_partner(a, 0)
+		RunData.combine_weapon(a, partner, 0)
+		Utils.reset_stat_caches()
+		LinkedStats.reset_player(0)
+		var creal = Dps.totals(0).total
+		_check(abs(csim - creal) < 0.0001 * max(1.0, creal), "meca combine: sim %s vs real %s" % [csim, creal])
+	_setup_player()

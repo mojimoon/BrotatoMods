@@ -160,7 +160,7 @@ static func _copy_effects(effects: Dictionary) -> Dictionary:
 
 
 static func _apply(e, p: int, restores: Array) -> void:
-	if e == null:
+	if e == null or e is EffectOption:	# 机械化商品还没选的两个属性：买下时才变成其中一个（ModularEffect）
 		return
 	if e is GainMecaPartsEffect or e is SwapMaxMinStatEffect:	# 会改玩家数据以外的东西 / 改效果资源本身；与武器 DPS 无关
 		return
@@ -174,7 +174,7 @@ static func _apply(e, p: int, restores: Array) -> void:
 
 
 static func _unapply(e, p: int) -> void:
-	if e == null or e is GainMecaPartsEffect or e is SwapMaxMinStatEffect:
+	if e == null or e is EffectOption or e is GainMecaPartsEffect or e is SwapMaxMinStatEffect:
 		return
 	e.unapply(p)
 
@@ -234,7 +234,7 @@ static func _restore_caches(p: int, c: Dictionary) -> void:
 
 
 # 商店买武器会发生什么（同 base_shop.buy_weapon）：有空位 → 加入；没空位但能合成 → 与同名武器合成为下一级；否则买不了（null）
-# 诅咒武器合成后的诅咒强度是随机的，这里按普通的下一级算
+# 合成结果见 combined_weapon
 static func weapon_buy_plan(w, p: int):
 	if RunData.has_weapon_slot_available(w, p):
 		return {"add": [w], "remove": [], "combine": false}
@@ -243,7 +243,7 @@ static func weapon_buy_plan(w, p: int):
 	var partner = RunData.get_combine_partner(w, p)
 	if partner == null:
 		return null
-	return {"add": [w.upgrades_into], "remove": [partner], "combine": true}
+	return {"add": [combined_weapon(w, partner, p)], "remove": [partner], "combine": true}
 
 
 # 没空位也不能合成时：回收一把已有武器再买（只考虑回收后真有空位的：近战 / 远程数量上限）。
@@ -284,4 +284,12 @@ static func weapon_combine_plan(w, p: int):
 	var partner = RunData.get_combine_partner(w, p)
 	if partner == null:
 		return null
-	return {"add": [w.upgrades_into], "remove": [w, partner], "combine": true}
+	return {"add": [combined_weapon(w, partner, p)], "remove": [w, partner], "combine": true}
+
+
+# 合成结果：机械化武器用游戏自己的 get_combined_weapon（只复制、不随机：合并机械化属性与强度）；
+# 诅咒武器合成后的诅咒强度是随机的，按普通的下一级算
+static func combined_weapon(w, partner, p: int):
+	if (w.is_meca or partner != null and partner.is_meca) and not w.is_cursed and not (partner != null and partner.is_cursed):
+		return ItemService.get_combined_weapon(w, partner, p)
+	return w.upgrades_into
