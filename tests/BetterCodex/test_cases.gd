@@ -990,21 +990,78 @@ func test_mutation_preview_modes() -> void:
 	var c = RunData.players_data[0].current_character
 	RunData.players_data[0].items = [c]
 	RunData.bc_reset_mutable_counts()
-	m.settings.mut_preview = "default"
-	_check(not Hook.mutation_preview_on(), "default: off when the fruit can't drop")
-	m.settings.mut_preview = "evo"
-	_check(Hook.mutation_preview_on(), "evo <= 0: on without enough items")
-	_set_stat(Keys.stat_evolution_hash, 5)
-	_check(not Hook.mutation_preview_on(), "evo > 0: off")
-	_set_stat(Keys.stat_evolution_hash, 0)
+	for mode in ["detail", "brief"]:
+		m.settings.mut_preview = mode
+		_check(not Hook.mutation_preview_on(), mode + ": off when the fruit can't drop")
 	for id in ["item_alien_eyes", "item_baby_elephant", "item_coffee"]:
 		RunData.add_item(_item(id), 0)
+	for mode in ["detail", "brief"]:
+		m.settings.mut_preview = mode
+		_check(Hook.mutation_preview_on(), mode + ": on when the fruit can drop")
 	m.settings.mut_preview = "off"
 	_check(not Hook.mutation_preview_on(), "off")
-	m.settings.mut_preview = "default"
-	_check(Hook.mutation_preview_on(), "default: on when the fruit can drop")
+	m.settings.mut_preview = "detail"
 	RunData.players_data[0].items = [c]
 	RunData.bc_reset_mutable_counts()
+
+
+# 详细 / 简洁：可复制 / 可清除标在原效果行末尾（绿色）；“异变显示不可复制 / 清除”另标不可的（灰色）
+func test_mutation_annotate():
+	if Preview.dlc(Preview.DLC2) == null:
+		return
+	var View = load(DIR + "ui/mutation_view.gd")
+	var evo = 60
+	var pick = null
+	for it in ItemService.items:
+		if it.is_cursed or it.is_meca:
+			continue
+		var info = Preview.mutation(it, evo, true, 0)
+		var has = {"yes": false, "remove": false, "no": false}
+		for st in info.status.values():
+			if st.copy == "yes":
+				has.yes = true
+			if st.copy == "no":
+				has.no = true
+			if st.remove == "yes":
+				has.remove = true
+		if has.yes and has.remove and has.no:
+			pick = it
+			break
+	_check(pick != null, "an item with copyable, removable and non-copyable effects")
+	if pick == null:
+		return
+	var desc = load("res://ui/menus/shop/item_description.tscn").instance()
+	tree.root.add_child(desc)
+	var copy = TranslationServer.translate("BC_MUT_TAG_COPY")
+	var rem = TranslationServer.translate("BC_MUT_TAG_REMOVE")
+	var no_copy = TranslationServer.translate("BC_MUT_TAG_NO_COPY")
+	var no_copy_long = TranslationServer.translate("BC_MUT_TAG_NO_COPY_LONG")
+	var green = "[color=#" + ProgressData.settings.color_positive + "]("
+	for mode in ["detail", "brief"]:
+		for show_no in [false, true]:
+			desc.set_item(pick, 0)
+			yield(_wait(1), "completed")
+			View.annotate(desc, pick, evo, 0, mode, show_no)
+			yield(_wait(1), "completed")
+			var all = ""
+			for line in desc.get_effects().get_children():	# 异变区块（分割线）之前的行 = 原效果行（ImprovedTooltips 的行不带 effect）
+				if line is HSeparator:
+					break
+				if "text_descr" in line and not line.is_queued_for_deletion():
+					all += line.text_descr.bbcode_text + "\n"
+			var tag = "%s/%s" % [mode, show_no]
+			_check(all.find(green + rem + ")") >= 0, tag + ": removable marked green")
+			_eq(all.find(green + copy + ")") >= 0, mode == "brief", tag + ": copyable marked inline only in brief")
+			_eq(_has_mut_preview(desc), mode == "detail", tag + ": copy section only in detail")
+			var no_tag = no_copy if mode == "brief" else no_copy_long
+			_eq(all.find("(" + no_tag + ")") >= 0, show_no, tag + ": not-copyable marked only with the setting")
+			var removed_section = false
+			for n in desc.get_effects().get_children():
+				if n is Label and n.text == TranslationServer.translate("BC_MUT_REMOVE"):
+					removed_section = true
+			_check(not removed_section, tag + ": no separate removable section")
+	desc.queue_free()
+	yield(_wait(1), "completed")
 
 
 # 多人：图鉴 / 商店按操作的玩家取数值（P2 的攻速、P2 的异变果条件、P2 的商品卡片）

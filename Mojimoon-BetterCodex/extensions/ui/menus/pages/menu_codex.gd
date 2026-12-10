@@ -587,8 +587,8 @@ func _bc_apply_bar_font(t) -> void:
 
 # 设置分两组：图鉴 / 商店（组名用游戏自己的词）
 const BC_TOGGLES_CODEX = [["badge_price", "BC_BADGE_PRICE", true], ["badge_limit", "BC_BADGE_LIMIT", true], ["badge_source", "BC_BADGE_SOURCE", true], ["unlock_all", "BC_UNLOCK_ALL", false], ["char_info", "BC_CHAR_INFO", true]]
-const BC_TOGGLES_SHOP = [["shop_hint", "BC_SHOW_SHOP_HINT", true], ["right_click", "BC_RIGHT_CLICK", true], ["dps", "BC_DPS_SETTING", true]]
-const BC_MUT_MODES = ["default", "evo", "off"]	# 启用异变预览：默认（可掉落异变果）/ 进化 <= 0 / 关
+const BC_TOGGLES_SHOP = [["shop_hint", "BC_SHOW_SHOP_HINT", true], ["right_click", "BC_RIGHT_CLICK", true], ["dps", "BC_DPS_SETTING", true], ["mut_show_no", "BC_MUT_SHOW_NO", false]]
+const BC_MUT_MODES = ["detail", "brief", "off"]	# 异变预览（可掉落异变果时）：详细 / 简洁 / 关
 
 var _bc_settings_popup: PopupPanel
 var _bc_hotkey_btn: Button
@@ -652,20 +652,20 @@ func _bc_setting_checkbox(t: Array, font, sb) -> CheckBox:
 
 
 func _bc_update_mut_text() -> void:
-	var mode = str(_bc_setting("mut_preview", "default"))
-	var value = tr("BC_DEFAULT") if mode == "default" else ("%s <= 0" % tr("STAT_EVOLUTION")) if mode == "evo" else tr("BC_OFF")
+	var mode = str(_bc_setting("mut_preview", "detail"))
+	var value = tr("BC_DETAIL") if mode == "detail" else tr("BC_BRIEF") if mode == "brief" else tr("BC_OFF")
 	_bc_mut_btn.text = "%s: %s" % [tr("BC_MUT_PREVIEW"), value]
 
 
 # 三项循环：默认 → 进化 <= 0 → 关
 func _bc_on_mut_mode() -> void:
-	var i = BC_MUT_MODES.find(str(_bc_setting("mut_preview", "default")))
+	var i = BC_MUT_MODES.find(str(_bc_setting("mut_preview", "detail")))
 	_bc_set_setting("mut_preview", BC_MUT_MODES[(i + 1) % BC_MUT_MODES.size()])
 	_bc_update_mut_text()
 	var scene = Engine.get_main_loop().current_scene
 	var hook = scene.get_node_or_null("BCShopHook") if scene != null else null
 	if hook != null:
-		hook.update_hint()	# 商品卡片的描述随之刷新
+		hook.refresh_mutation()	# 提示与商品卡片的描述随之刷新
 
 
 func _bc_update_hotkey_text() -> void:
@@ -703,11 +703,11 @@ func _bc_on_setting(on: bool, key: String) -> void:
 			for w in ItemService.weapons:
 				w.is_locked = not ProgressData.weapons_unlocked.has(w.weapon_id_hash)
 		_pop()	# 重新生成列表
-	elif key in ["shop_hint", "right_click"]:
+	elif key in ["shop_hint", "right_click", "mut_show_no"]:
 		var scene = Engine.get_main_loop().current_scene	# 暂停菜单里的图鉴不是商店的直接子节点
 		var hook = scene.get_node_or_null("BCShopHook") if scene != null else null
 		if hook != null:
-			hook.update_hint()
+			hook.refresh_mutation() if key == "mut_show_no" else hook.update_hint()
 	elif key == "dps":
 		var scene = Engine.get_main_loop().current_scene
 		var hook = scene.get_node_or_null("BCShopHook") if scene != null else null

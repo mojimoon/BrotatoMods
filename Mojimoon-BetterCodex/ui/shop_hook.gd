@@ -53,6 +53,12 @@ func _on_gold_changed(_value, _player_index) -> void:
 	call_deferred("update_hint")	# 买下的道具在扣钱之后才加入背包
 
 
+# 设置“异变预览”“异变显示不可复制 / 清除”切换后：提示与道具卡片的描述重新生成
+func refresh_mutation() -> void:
+	update_hint()
+	_reload_cards(true)
+
+
 # 设置“DPS 变化”切换后：商品卡片的描述重新生成（弹窗每次显示都会重新生成）
 func refresh_dps() -> void:
 	_reload_cards()
@@ -107,16 +113,11 @@ static func evolution_active() -> bool:
 
 
 # 异变果：需要 DLC2；机械路线（双进化除外）不显示；道具不足时显示进度
-# 是否显示异变预览（商店描述末尾、局内图鉴默认打开）：设置“启用异变预览”
-#   默认 = 可掉落异变果；进化 <= 0 = 有 DLC2、不是强制机械路线、进化 <= 0；关 = 不显示
+# 是否显示异变预览（商店描述末尾、局内图鉴默认打开）：设置“异变预览”为详细 / 简洁时，可掉落异变果才显示；关 = 不显示、不计算
 static func mutation_preview_on(p: int = 0) -> bool:
 	var m = Engine.get_main_loop().root.get_node_or_null("ModLoader/Mojimoon-BetterCodex")
-	var mode = str(m.settings.get("mut_preview", "default")) if m != null else "default"
-	if mode == "off":
+	if m != null and str(m.settings.get("mut_preview", "detail")) == "off":
 		return false
-	if mode == "evo":
-		return evolution_active() and p < RunData.players_data.size() \
-			and not RunData.is_meca_only(p) and RunData.get_player_effect(Keys.stat_evolution_hash, p) <= 0
 	return fruit_can_drop(p)
 
 

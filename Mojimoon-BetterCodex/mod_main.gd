@@ -12,7 +12,7 @@ const MOD_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
 const SETTINGS_PATH = "user://Mojimoon-BetterCodex.json"
 
 var font_cache := {}	# ui/fonts.gd：按字号缓存的字体
-var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_preview": "default", "hotkey": KEY_C, "char_info": true, "dps": true}
+var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_preview": "detail", "mut_show_no": false, "hotkey": KEY_C, "char_info": true, "dps": true}
 var _kept := {}	# 反复 load 的脚本：没人引用时会被卸载，下次 load 要重新编译（extras.gd 连同 preload 约 20 ms）
 
 
@@ -149,6 +149,8 @@ func _load_settings() -> void:
 	if data is Dictionary:
 		for k in data:
 			settings[k] = data[k]
+	if not str(settings.mut_preview) in ["detail", "brief", "off"]:	# 旧选项（默认 / 进化 <= 0）→ 详细
+		settings.mut_preview = "detail"
 
 
 func save_settings() -> void:

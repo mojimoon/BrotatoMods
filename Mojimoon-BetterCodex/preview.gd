@@ -109,7 +109,8 @@ static func mut_scale(evolution: float, p: int = 0) -> float:
 
 # 异变值为 evolution 时：可被复制的效果（已缩放的副本）、可被移除的负面效果、需要更高异变才能复制的效果 [效果, 最低异变]
 static func mutation(item, evolution: int, with_later: bool = true, p: int = 0) -> Dictionary:
-	var out = {"copy": [], "remove": [], "later": []}
+	# status：原效果 → {copy: "yes" 可复制 / "later" 到阈值才能复制 / "no", remove: "yes" 可清除 / "no" 负面但不可清除 / "" 不是负面效果}
+	var out = {"copy": [], "remove": [], "later": [], "status": {}}
 	if not can_mutate():
 		return out
 	var d = dlc(DLC2)
@@ -121,6 +122,7 @@ static func mutation(item, evolution: int, with_later: bool = true, p: int = 0) 
 	for e in item.effects:
 		if e is EffectOption:
 			continue
+		out.status[e] = {"copy": "no", "remove": "no" if e.key_hash != Keys.empty_hash and e.get_sign(e.effect_sign, e.value) == Sign.NEGATIVE else ""}
 		effects[key] = evolution
 		if d.can_effect_be_copied_by_mutation(e, p):
 			var c = e.duplicate()
@@ -129,18 +131,24 @@ static func mutation(item, evolution: int, with_later: bool = true, p: int = 0) 
 			if d.mutation_marker_text_keys.has(c.key_hash):
 				c.text_key = d.mutation_marker_text_keys[c.key_hash]
 			out.copy.push_back(c)
+			out.status[e].copy = "yes"
 			continue
 		# 需要更高异变才能复制的效果（目前都是生成实体的效果，统一按 mut_threshold 判断）
 		if with_later and evolution < threshold:
 			effects[key] = threshold
 			if d.can_effect_be_copied_by_mutation(e, p):
 				out.later.push_back(e)
+				out.status[e].copy = "later"
 	if had:
 		effects[key] = old
 	else:
 		effects.erase(key)
-	for i in d._get_removable_negative_effect_indexes(item):
-		out.remove.push_back(item.effects[i])
+	# 诅咒（不能被异变）的道具与角色：效果不会被清除
+	if not item is CharacterData and ItemService.can_item_be_mutated(item):
+		for i in d._get_removable_negative_effect_indexes(item):
+			out.remove.push_back(item.effects[i])
+			if out.status.has(item.effects[i]):
+				out.status[item.effects[i]].remove = "yes"
 	return out
 
 

@@ -10,10 +10,10 @@ const BC_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
 
 func set_item(item_data: ItemParentData, player_index: int, item_count: = 1) -> void:
 	.set_item(item_data, player_index, item_count)
-	_bc_add_mutation_preview(item_data, player_index)
 	var m = get_node_or_null("/root/ModLoader/Mojimoon-BetterCodex")
 	if m != null and m.settings.get("dps", true):	# 关掉时不加载、不计算
-		m.keep(BC_DIR + "ui/dps_view.gd").decorate(self, item_data, player_index, item_count)	# 理论 DPS（商店 / 升级 / 背包弹窗）
+		m.keep(BC_DIR + "ui/dps_view.gd").decorate(self, item_data, player_index, item_count)	# 理论 DPS（商店 / 升级 / 背包弹窗）；在异变区块之前
+	_bc_add_mutation_preview(item_data, player_index)
 
 
 # 脚本由 mod_main 持有：没人引用的脚本每次 load 都会重新编译（dps_view 连同 dps.gd 约 4 ms）
@@ -30,4 +30,7 @@ func _bc_add_mutation_preview(item_data, player_index: int) -> void:
 	if not _bc_script("ui/shop_hook.gd").mutation_preview_on(player_index):
 		return
 	var evolution = int(abs(RunData.get_player_effect(Keys.stat_evolution_hash, player_index)))
-	_bc_script("ui/mutation_view.gd").build(get_effects(), item_data, evolution, player_index)
+	var m = get_node_or_null("/root/ModLoader/Mojimoon-BetterCodex")
+	var mode = str(m.settings.get("mut_preview", "detail")) if m != null else "detail"
+	var show_no = m != null and m.settings.get("mut_show_no", false)
+	_bc_script("ui/mutation_view.gd").annotate(self, item_data, evolution, player_index, "brief" if mode == "brief" else "detail", show_no)
