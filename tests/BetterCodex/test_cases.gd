@@ -1611,6 +1611,7 @@ func test_dps_battle_upgrade():
 func test_dps_coop():
 	var Dps = load(DIR + "dps.gd")
 	var View = load(DIR + "ui/dps_view.gd")
+	m.settings.coop_dps = true
 	var c = RunData.players_data[0].current_character
 	RunData.set_player_count(2)
 	RunData.set_coop_run(true)
@@ -1655,6 +1656,7 @@ func test_dps_coop():
 	RunData.set_player_count(1)
 	Utils.reset_stat_caches()
 	RunData.bc_reset_mutable_counts()
+	m.settings.coop_dps = false
 
 
 # 诅咒武器合成：结果仍是诅咒武器（强度不低于两把中较高的），合成后 DPS 上升（曾按普通下一级算成负数）
@@ -1687,3 +1689,68 @@ func test_dps_cursed_combine() -> void:
 			_check(after > base, "%s: buy + combine raises dps %s -> %s" % [id, base, after])
 	RunData.current_wave = 1
 	_setup_player()
+
+
+# 合作模式：默认三项都关（快捷键跳转、DPS、异变预览），左下角提示始终不显示；打开后各自生效
+func test_coop_settings():
+	var c = RunData.players_data[0].current_character
+	RunData.set_player_count(2)
+	RunData.set_coop_run(true)
+	RunData.players_data[1].current_character = c
+	for i in 2:
+		RunData.players_data[i].items = [c]
+		for id in ["item_alien_eyes", "item_baby_elephant", "item_coffee"]:
+			RunData.add_item(_item(id), i)
+	RunData.add_weapon(_weapon("weapon_pistol_1"), 0)
+	RunData.add_weapon(_weapon("weapon_pistol_1"), 1)
+	Utils.reset_stat_caches()
+	RunData.bc_reset_mutable_counts()
+	RunData.current_wave = 3
+	ItemService.init_unlocked_pool()
+	var Hook = load(DIR + "ui/shop_hook.gd")
+	var shop = load("res://ui/menus/shop/coop_shop.tscn").instance()
+	var prev = tree.current_scene
+	tree.root.add_child(shop)
+	tree.current_scene = shop
+	yield(_wait(10), "completed")
+	var hook = shop.get_node("BCShopHook")
+	var card = null
+	for n in _all(shop):
+		if n is ShopItem and n.is_visible_in_tree():
+			card = n
+			break
+	_check(not hook.hint.visible, "coop: no bottom-left hint")
+	_check(not m.jump_on() and not m.dps_on() and not m.mut_on(), "coop: all three off by default")
+	if card != null:
+		card.set_shop_item(_item("item_coffee"), 3)
+		yield(_wait(2), "completed")
+		_eq(_dps_line(card._item_description), "", "coop default: no dps line")
+		_check(not _has_mut_preview(card._item_description), "coop default: no mutation preview")
+		var ev = InputEventKey.new()
+		ev.pressed = true
+		ev.scancode = hook.hotkey()
+		var before = hook.codex
+		hook._input(ev)
+		_check(hook.codex == before, "coop default: hotkey ignored")
+		m.settings.coop_dps = true
+		m.settings.coop_mut = true
+		m.settings.coop_jump = true
+		_check(m.jump_on() and m.dps_on() and m.mut_on(), "coop: switches turn the features on")
+		_check(Hook.mutation_preview_on(0), "coop: mutation preview on (fruit can drop)")
+		card.set_shop_item(_item("item_coffee"), 3)
+		yield(_wait(2), "completed")
+		_check(_dps_line(card._item_description) != "", "coop on: dps line")
+		_check(_has_mut_preview(card._item_description), "coop on: mutation preview")
+		hook.update_hint()
+		_check(not hook.hint.visible, "coop: hint still hidden")
+	m.settings.coop_dps = false
+	m.settings.coop_mut = false
+	m.settings.coop_jump = false
+	tree.current_scene = prev
+	tree.root.remove_child(shop)
+	shop.queue_free()
+	yield(_wait(3), "completed")
+	RunData.set_coop_run(false)
+	RunData.set_player_count(1)
+	Utils.reset_stat_caches()
+	RunData.bc_reset_mutable_counts()

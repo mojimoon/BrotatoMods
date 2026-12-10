@@ -11,7 +11,7 @@ const BC_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
 func set_item(item_data: ItemParentData, player_index: int, item_count: = 1) -> void:
 	.set_item(item_data, player_index, item_count)
 	var m = get_node_or_null("/root/ModLoader/Mojimoon-BetterCodex")
-	if m != null and m.settings.get("dps", true):	# 关掉时不加载、不计算
+	if m != null and m.dps_on():	# 关掉时（多人局另看“合作模式”的开关）不加载、不计算
 		m.keep(BC_DIR + "ui/dps_view.gd").decorate(self, item_data, player_index, item_count)	# 理论 DPS（商店 / 升级 / 背包弹窗）；在异变区块之前
 	_bc_add_mutation_preview(item_data, player_index)
 
@@ -25,7 +25,7 @@ func _bc_script(path: String):
 func _bc_add_mutation_preview(item_data, player_index: int) -> void:
 	if not item_data is ItemData or player_index < 0 or player_index >= RunData.players_data.size():
 		return
-	if find_parent("Shop") == null or find_parent("MenuCodex") != null:
+	if (find_parent("Shop") == null and find_parent("CoopShop") == null) or find_parent("MenuCodex") != null:	# 多人商店的根节点叫 CoopShop
 		return
 	if not _bc_script("ui/shop_hook.gd").mutation_preview_on(player_index):
 		return

@@ -16,7 +16,7 @@ const RUN_SCENES = ["res://ui/menus/shop/shop.tscn", "res://ui/menus/shop/coop_s
 
 static func enabled() -> bool:
 	var m = Engine.get_main_loop().root.get_node_or_null("ModLoader/Mojimoon-BetterCodex")
-	return m == null or m.settings.get("dps", true)
+	return m == null or m.dps_on()
 
 
 static func in_run(p: int) -> bool:

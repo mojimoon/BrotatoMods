@@ -80,6 +80,11 @@ func _right_click() -> bool:
 	return m == null or m.settings.get("right_click", true)
 
 
+func _jump_on() -> bool:
+	var m = _mod()
+	return m == null or m.jump_on()
+
+
 func hotkey() -> int:
 	var m = _mod()
 	return int(m.settings.get("hotkey", KEY_C)) if m != null else KEY_C
@@ -87,6 +92,10 @@ func hotkey() -> int:
 
 # “右键或 C 跳转图鉴。”，不可掉落异变果时再加“不可掉落异变果（未诅咒道具 x/3）”；可在图鉴设置里隐藏
 func update_hint() -> void:
+	if RunData.is_coop_run:	# 多人：不显示左下角提示，也不数异变果条件；只在异变预览开着时检查卡片要不要刷新
+		hint.visible = false
+		_refresh_cards_on_preview_change()
+		return
 	var text = tr("BC_SHOP_HINT" if _right_click() else "BC_SHOP_HINT_KEY").format([OS.get_scancode_string(hotkey())])
 	var preview = []
 	var fruit = ""
@@ -99,7 +108,18 @@ func update_hint() -> void:
 	hint.text = text
 	var m = _mod()
 	hint.visible = m == null or m.settings.get("shop_hint", true)
-	# 能否掉落变了：商品卡片的描述（带不带异变预览）重新生成；弹窗每次显示都会重新生成
+	_check_preview_change(preview)
+
+
+func _refresh_cards_on_preview_change() -> void:
+	var preview = []
+	for i in RunData.get_player_count():
+		preview.push_back(mutation_preview_on(i))	# 异变预览关着时直接是 false，不计算
+	_check_preview_change(preview)
+
+
+# 能否掉落变了：商品卡片的描述（带不带异变预览）重新生成；弹窗每次显示都会重新生成
+func _check_preview_change(preview: Array) -> void:
 	if _can_drop != null and str(preview) != _can_drop:
 		_reload_cards(true)
 	_can_drop = str(preview)
@@ -117,7 +137,7 @@ static func evolution_active() -> bool:
 # 显示条件：可异变 = 可掉落异变果；进化 <= 0 = 有 DLC2、不是强制机械路线、进化 <= 0
 static func mutation_preview_on(p: int = 0) -> bool:
 	var m = Engine.get_main_loop().root.get_node_or_null("ModLoader/Mojimoon-BetterCodex")
-	if m != null and not m.settings.get("mut_on", true):
+	if m != null and not m.mut_on():	# 多人局另看“合作模式”的开关
 		return false
 	if m != null and str(m.settings.get("mut_when", "fruit")) == "evo":
 		return evolution_active() and p < RunData.players_data.size() \
@@ -156,6 +176,8 @@ static func fruit_text(p: int = 0) -> String:
 
 
 func _input(event: InputEvent) -> void:
+	if RunData.is_coop_run and not _jump_on():	# 多人局默认不处理（多人改了键位）
+		return
 	var use_mouse = false
 	if event is InputEventMouseButton:
 		if not (event.pressed and event.button_index == BUTTON_RIGHT and _right_click()):

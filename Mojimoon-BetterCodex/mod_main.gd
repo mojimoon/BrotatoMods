@@ -12,7 +12,7 @@ const MOD_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
 const SETTINGS_PATH = "user://Mojimoon-BetterCodex.json"
 
 var font_cache := {}	# ui/fonts.gd：按字号缓存的字体
-var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_on": true, "mut_style": "standard", "mut_when": "fruit", "mut_show_no": false, "hotkey": KEY_C, "char_info": true, "dps": true}
+var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_on": true, "mut_style": "standard", "mut_when": "fruit", "mut_show_no": false, "coop_jump": false, "coop_dps": false, "coop_mut": false, "hotkey": KEY_C, "char_info": true, "dps": true}
 var _kept := {}	# 反复 load 的脚本：没人引用时会被卸载，下次 load 要重新编译（extras.gd 连同 preload 约 20 ms）
 
 
@@ -123,6 +123,24 @@ func add_char_info(character_panel: Control) -> void:
 	var info = keep(MOD_DIR + "ui/char_info.gd").new()
 	character_panel.get_parent().add_child_below_node(character_panel, info)
 	info.setup(rd.players_data[0].current_character)
+
+
+# 功能开关：多人局里还要打开“合作模式”分组里对应的开关（默认都关：多人改了键位，屏幕空间也小）
+func _coop() -> bool:
+	var rd = get_node_or_null("/root/RunData")
+	return rd != null and rd.is_coop_run
+
+
+func jump_on() -> bool:
+	return not _coop() or settings.get("coop_jump", false)
+
+
+func dps_on() -> bool:
+	return settings.get("dps", true) and (not _coop() or settings.get("coop_dps", false))
+
+
+func mut_on() -> bool:
+	return settings.get("mut_on", true) and (not _coop() or settings.get("coop_mut", false))
 
 
 func keep(path: String) -> Resource:

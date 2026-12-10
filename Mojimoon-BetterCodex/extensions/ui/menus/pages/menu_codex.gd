@@ -585,10 +585,11 @@ func _bc_apply_bar_font(t) -> void:
 
 # ---- 设置 ----
 
-# 设置分三组：图鉴 / 商店（组名用游戏自己的词）/ 异变预览
+# 设置分四组：图鉴 / 商店 / 合作（组名用游戏自己的词）/ 异变预览（多人局里各功能还要再打开这里的开关）
 const BC_TOGGLES_CODEX = [["badge_price", "BC_BADGE_PRICE", true], ["badge_limit", "BC_BADGE_LIMIT", true], ["badge_source", "BC_BADGE_SOURCE", true], ["unlock_all", "BC_UNLOCK_ALL", false], ["char_info", "BC_CHAR_INFO", true]]
 const BC_TOGGLES_SHOP = [["shop_hint", "BC_SHOW_SHOP_HINT", true], ["right_click", "BC_RIGHT_CLICK", true], ["dps", "BC_DPS_SETTING", true]]
 const BC_TOGGLES_MUT = [["mut_on", "BC_MUT_PREVIEW", true], ["mut_show_no", "BC_MUT_SHOW_NO", false]]
+const BC_TOGGLES_COOP = [["coop_jump", "BC_COOP_JUMP", false], ["coop_dps", "BC_COOP_DPS", false], ["coop_mut", "BC_MUT_PREVIEW", false]]
 const BC_MUT_STYLES = ["legacy", "standard", "brief"]	# 显示风格：旧版 / 标准 / 简洁
 const BC_MUT_WHENS = ["fruit", "evo"]	# 显示条件：可异变（可掉落异变果）/ 进化 <= 0
 
@@ -612,7 +613,7 @@ func _bc_open_settings() -> void:
 		sb.content_margin_right = 4
 		sb.content_margin_top = 2
 		sb.content_margin_bottom = 2
-		for group in [["MENU_CODEX", BC_TOGGLES_CODEX], ["MENU_SHOP", BC_TOGGLES_SHOP], ["BC_MUT_PREVIEW", BC_TOGGLES_MUT]]:
+		for group in [["MENU_CODEX", BC_TOGGLES_CODEX], ["MENU_SHOP", BC_TOGGLES_SHOP], ["BC_MUT_PREVIEW", BC_TOGGLES_MUT], ["COOP", BC_TOGGLES_COOP]]:
 			var head = Label.new()
 			head.text = tr(group[0])
 			head.add_font_override("font", font)
@@ -721,7 +722,12 @@ func _bc_on_setting(on: bool, key: String) -> void:
 			for w in ItemService.weapons:
 				w.is_locked = not ProgressData.weapons_unlocked.has(w.weapon_id_hash)
 		_pop()	# 重新生成列表
-	elif key in ["mut_on", "mut_show_no"]:
+	elif key == "coop_dps":
+		var scene = Engine.get_main_loop().current_scene
+		var hook = scene.get_node_or_null("BCShopHook") if scene != null else null
+		if hook != null:
+			hook.refresh_dps()
+	elif key in ["mut_on", "mut_show_no", "coop_mut"]:
 		_bc_update_mut_text()
 		_bc_refresh_mutation()
 	elif key in ["shop_hint", "right_click"]:
