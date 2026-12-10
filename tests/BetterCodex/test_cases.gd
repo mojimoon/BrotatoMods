@@ -1286,6 +1286,7 @@ func test_dps_shop_ui():
 			cards.push_back(n)
 	_check(cards.size() >= 2, "two shop cards")
 	var dps_word = TranslationServer.translate("BC_DPS")
+	var View = load(DIR + "ui/dps_view.gd")
 	if cards.size() >= 2 and good != null:
 		cards[0].set_shop_item(good, 3)
 		cards[1].set_shop_item(_weapon("weapon_pistol_1"), 3)
@@ -1293,7 +1294,7 @@ func test_dps_shop_ui():
 		_check(_dps_line(cards[0]._item_description) != "", "item card has dps line")
 		_check(_dps_line(cards[0]._item_description).find("+") >= 0, "positive change: " + _dps_line(cards[0]._item_description))
 		var wtext = cards[1]._item_description.get_weapon_stats().bbcode_text
-		_check(wtext.find(dps_word + "[/color] ") >= 0 and wtext.find("(+") == -1 and wtext.find(" ([color=#") >= 0, "weapon card: own dps (total change): " + wtext.right(max(0, wtext.length() - 80)))
+		_check(wtext.find(View._stat(dps_word, "")) >= 0 and wtext.find(View._paren("[color=#").trim_suffix(")").trim_suffix("）")) >= 0, "weapon card: own dps (total change): " + wtext.right(max(0, wtext.length() - 80)))
 		# 关掉设置：卡片刷新后没有
 		m.settings["dps"] = false
 		shop.get_node("BCShopHook").refresh_dps()
@@ -1315,8 +1316,8 @@ func test_dps_shop_ui():
 		var desc = _desc_in(popup)
 		var text = desc.get_weapon_stats().bbcode_text if desc != null else ""
 		_check(text.find(TranslationServer.translate("BC_DPS_SHARE").format(["50%"])) >= 0, "share 50%: " + text.right(max(0, text.length() - 200)))
-		_check(text.find(TranslationServer.translate("MENU_RECYCLE") + ": ") >= 0, "recycle line")
-		_check(text.find(TranslationServer.translate("MENU_COMBINE") + ": ") >= 0, "combine line")
+		_check(text.find(TranslationServer.translate("MENU_RECYCLE")) == -1, "no recycle line for weapons (that is the share)")
+		_check(text.find(View._stat(TranslationServer.translate("MENU_COMBINE") + " " + dps_word, "")) >= 0, "combine line")
 		popup.hide()
 	# 武器栏满了：同名武器 → 合成；其他武器 → 替换总 DPS 最低损失的一把
 	RunData.players_data[0].effects[Keys.weapon_slot_hash] = 2
@@ -1327,9 +1328,9 @@ func test_dps_shop_ui():
 		yield(_wait(2), "completed")
 		var t0 = cards[0]._item_description.get_weapon_stats().bbcode_text
 		var t1 = cards[1]._item_description.get_weapon_stats().bbcode_text
-		_check(t0.find(TranslationServer.translate("MENU_COMBINE") + ": " + "[color=#eae2b0]" + dps_word) >= 0, "full: combine for the same weapon")
+		_check(t0.find(View._stat(TranslationServer.translate("MENU_COMBINE") + " " + dps_word, "")) >= 0, "full: combine for the same weapon")
 		var rep = TranslationServer.translate("BC_DPS_REPLACE").format([_weapon("weapon_pistol_1").get_name_text()])
-		_check(t1.find(rep + ": ") >= 0, "full: replace the pistol: " + t1.right(max(0, t1.length() - 80)))
+		_check(t1.find(View._stat(rep + " " + dps_word, "")) >= 0, "full: replace the pistol: " + t1.right(max(0, t1.length() - 80)))
 	RunData.players_data[0].effects[Keys.weapon_slot_hash] = 6
 	Utils.reset_stat_caches()
 	tree.current_scene = prev
@@ -1453,3 +1454,53 @@ func test_dps_battle_upgrade():
 	yield(_wait(5), "completed")
 	var _b = tree.change_scene(MenuData.character_selection_scene)
 	yield(_wait(5), "completed")
+
+
+# 多人：每个玩家的商品按自己的武器与属性算（P2 的卡片用 P2 的数据）；冒号跟随语言
+func test_dps_coop():
+	var Dps = load(DIR + "dps.gd")
+	var View = load(DIR + "ui/dps_view.gd")
+	var c = RunData.players_data[0].current_character
+	RunData.set_player_count(2)
+	RunData.set_coop_run(true)
+	RunData.players_data[1].current_character = c
+	RunData.players_data[1].items = [c]
+	RunData.add_weapon(_weapon("weapon_knife_1"), 0)
+	RunData.add_weapon(_weapon("weapon_pistol_1"), 1)
+	RunData.add_weapon(_weapon("weapon_smg_1"), 1)
+	RunData.players_data[1].effects[Keys.stat_attack_speed_hash] = 40
+	Utils.reset_stat_caches()
+	RunData.bc_reset_mutable_counts()
+	RunData.current_wave = 3
+	ItemService.init_unlocked_pool()
+	var it = _item("item_coffee") if _item("item_coffee") != null else ItemService.items[0]
+	var shop = load("res://ui/menus/shop/coop_shop.tscn").instance()
+	var prev = tree.current_scene
+	tree.root.add_child(shop)
+	tree.current_scene = shop
+	yield(_wait(10), "completed")
+	var cards = [null, null]
+	for n in _all(shop):
+		if n is ShopItem and n.is_visible_in_tree() and n.player_index < 2 and cards[n.player_index] == null:
+			cards[n.player_index] = n
+	_check(cards[0] != null and cards[1] != null, "coop: a card per player")
+	if cards[0] != null and cards[1] != null:
+		for i in 2:
+			cards[i].set_shop_item(it, 3)
+		yield(_wait(2), "completed")
+		var expect = []
+		for i in 2:
+			var b = Dps.totals(i).total
+			expect.push_back(View._stat(TranslationServer.translate("BC_DPS"), View.change(b, Dps.simulate(i, [it]).total)))
+		_check(expect[0] != expect[1], "coop: players differ: " + str(expect))
+		for i in 2:
+			var got = _dps_line(cards[i]._item_description)
+			_check(got == expect[i] or (got == "" and View._unchanged(Dps.totals(i).total, Dps.simulate(i, [it]).total)), "coop: P%d line %s vs %s" % [i + 1, got, expect[i]])
+	tree.current_scene = prev
+	tree.root.remove_child(shop)
+	shop.queue_free()
+	yield(_wait(3), "completed")
+	RunData.set_coop_run(false)
+	RunData.set_player_count(1)
+	Utils.reset_stat_caches()
+	RunData.bc_reset_mutable_counts()
