@@ -1,6 +1,6 @@
 extends Reference
 
-# 理论 DPS（单个目标）：每把武器 = 每次攻击伤害 × 弹丸数 × 暴击期望 / 每次攻击秒数 + 武器自带燃烧
+# 理论 DPS（单个目标）：每把武器 = 每次攻击伤害 × 弹丸数 × 暴击期望 / 每次攻击秒数 + 武器自带燃烧（多把燃烧武器按不叠加合并，见 totals）
 #   每次攻击伤害、暴击、冷却都取游戏自己算的当前武器属性（WeaponData.get_current_stats，与武器描述一致）；
 #   每次攻击秒数 = 游戏 tooltip 的冷却（get_cooldown_value），每 x 发一次的换弹冷却按平均摊入。
 #   不计：贯穿、弹射、爆炸范围、命中 / 击杀触发、造成伤害的道具（炮台、地雷、全局燃烧等）、临时属性。
@@ -17,10 +17,11 @@ const BURN_TICK = 0.5	# unit.tscn BurningTimer.wait_time
 const FIELDS = ["effects", "weapons", "items", "active_sets", "active_set_effects", "unique_effects", "additional_weapon_effects", "tier_iv_weapon_effects", "tier_i_weapon_effects"]
 
 
-# 一把武器的理论 DPS（按玩家当前属性）
-static func weapon_dps(w, p: int) -> float:
+# 一把武器：{direct: 命中伤害 DPS, burn: 每跳燃烧伤害（没有自带燃烧时 0）, cover: 燃烧覆盖率, tick: 跳间隔秒数}
+static func weapon_parts(w, p: int) -> Dictionary:
+	var out = {"direct": 0.0, "burn": 0.0, "cover": 0.0, "tick": BURN_TICK}
 	if w == null or not w is WeaponData or w.stats == null:
-		return 0.0
+		return out
 	var s = w.get_current_stats(p)
 	var dmg = float(s.damage)
 	for e in w.effects:
@@ -34,14 +35,26 @@ static func weapon_dps(w, p: int) -> float:
 	if s is RangedWeaponStats:
 		n = max(1, s.nb_projectiles)
 	var crit = 1.0 + clamp(s.crit_chance, 0.0, 1.0) * max(0.0, s.crit_damage - 1.0)
-	var cd = attack_seconds(s, p)
+	var cd = attack_seconds(s, p, w.stats.max_range)
 	if cd <= 0.0:
-		return 0.0
-	return max(0.0, dmg) * n * crit / cd + burn_dps(w, s, p, 1.0 / cd)
+		return out
+	out.direct = max(0.0, dmg) * n * crit / cd
+	_burn_part(w, s, p, 1.0 / cd, out)
+	return out
 
 
-# 每次攻击的平均秒数（游戏 tooltip 的冷却；换弹按每 x 发一次摊入）
-static func attack_seconds(s, p: int) -> float:
+# 单独一把武器的理论 DPS（不考虑其他武器的燃烧）
+static func weapon_dps(w, p: int) -> float:
+	var t = weapon_parts(w, p)
+	return t.direct + t.burn * t.cover / t.tick
+
+
+# 每次攻击的平均秒数（游戏 tooltip 的冷却；换弹按每 x 发一次摊入）。
+# 近战：tooltip 按最大范围算挥动时长（范围越大越慢），实战只挥到目标处；单目标 DPS 里范围不应有影响，按武器基础范围算
+static func attack_seconds(s, p: int, base_range = null) -> float:
+	if base_range != null and s is MeleeWeaponStats and not s.is_animation_driven():
+		var floor_range = WeaponService.MIN_RANGE + s.min_range if s.min_range != 0 else WeaponService.MIN_RANGE
+		s.max_range = int(max(floor_range, base_range))	# s 是 get_current_stats 新建的副本，可以改
 	var cd = s.get_cooldown_value(p, 1.0)
 	var x = s.additional_cooldown_every_x_shots
 	if x > 0 and s.additional_cooldown_multiplier > 0:
@@ -50,31 +63,54 @@ static func attack_seconds(s, p: int) -> float:
 
 
 # 武器自带的燃烧（火炬、火焰喷射器等；只有全局燃烧的武器不算，那是道具造成的伤害）：
-# 每跳伤害 / 跳间隔 × 覆盖率；覆盖率 = 每秒点燃次数 × 持续秒数（最多 100%）
-static func burn_dps(w, s, p: int, attacks_per_sec: float) -> float:
+# 每跳伤害 burn、跳间隔 tick；覆盖率 cover = 每秒点燃次数 × 持续秒数（最多 100%）。多把武器怎么合并见 totals
+static func _burn_part(w, s, p: int, attacks_per_sec: float, out: Dictionary) -> void:
 	if RunData.get_player_effect(Keys.can_burn_enemies_hash, p) <= 0:
-		return 0.0
+		return
 	var own = w.stats.burning_data != null and not w.stats.burning_data.is_not_burning()
 	for e in w.effects:
 		if e is BurningEffect and e.burning_data != null:
 			own = true
 	var b = s.burning_data
 	if not own or b == null or b.chance <= 0 or b.damage <= 0 or b.duration <= 0:
-		return 0.0
+		return
 	var effects = RunData.get_player_effects(p)
 	var diff = (effects.get(Keys.burning_cooldown_increase_hash, 0) - effects.get(Keys.burning_cooldown_reduction_hash, 0)) / 100.0
-	var tick = max(0.1, BURN_TICK * (1.0 + diff))
-	var cover = min(1.0, min(1.0, b.chance) * attacks_per_sec * b.duration * tick)
-	return b.damage / tick * cover
+	out.tick = max(0.1, BURN_TICK * (1.0 + diff))
+	out.burn = float(b.damage)
+	out.cover = min(1.0, min(1.0, b.chance) * attacks_per_sec * b.duration * out.tick)
 
 
 # 当前全部武器：{total, weapons: [[武器, DPS], ...]}（顺序同背包）
+# 燃烧（Unit.apply_burning）：同一个敌人身上的燃烧默认共用一份，每跳取正在生效的最高伤害——多把燃烧武器不叠加，主要是让敌人更常处于燃烧中；
+#   有“燃烧可叠加”（烈火燎原：burning_stacks）时每把武器各占一份，伤害相加。
+#   共用时：武器 i 的燃烧贡献 = 伤害_i × 覆盖率_i × 所有伤害更高的武器都没在烧的概率（各武器覆盖率视为独立），合计即“最高的那份”的期望
 static func totals(p: int) -> Dictionary:
+	var weapons = RunData.get_player_weapons_ref(p)
+	var parts = []
+	for w in weapons:
+		parts.push_back(weapon_parts(w, p))
+	var stacks = RunData.get_player_effect(Keys.burning_stacks_hash, p) > 0
+	var order = []
+	for i in parts.size():
+		if parts[i].burn > 0:
+			order.push_back([parts[i].burn, i])
+	order.sort_custom(DpsSorter, "descending")
+	var burn = []
+	burn.resize(parts.size())
+	for i in parts.size():
+		burn[i] = 0.0
+	var none_higher = 1.0	# 伤害更高的燃烧都没在烧的概率
+	for e in order:
+		var t = parts[e[1]]
+		var share = t.burn * t.cover / t.tick
+		burn[e[1]] = share if stacks else share * none_higher
+		none_higher *= 1.0 - t.cover
 	var out = []
 	var total = 0.0
-	for w in RunData.get_player_weapons_ref(p):
-		var d = weapon_dps(w, p)
-		out.push_back([w, d])
+	for i in parts.size():
+		var d = parts[i].direct + burn[i]
+		out.push_back([weapons[i], d])
 		total += d
 	return {"total": total, "weapons": out}
 
@@ -293,6 +329,9 @@ class DpsSorter:
 	static func ascending(a, b) -> bool:
 		return a[1] < b[1]
 
+	static func descending(a, b) -> bool:
+		return a[0] > b[0]
+
 
 # 已有武器与同名武器合成（弹窗的合成按钮）
 static func weapon_combine_plan(w, p: int):
@@ -304,9 +343,28 @@ static func weapon_combine_plan(w, p: int):
 	return {"add": [combined_weapon(w, partner, p)], "remove": [w, partner], "combine": true}
 
 
-# 合成结果：机械化武器用游戏自己的 get_combined_weapon（只复制、不随机：合并机械化属性与强度）；
-# 诅咒武器合成后的诅咒强度是随机的，按普通的下一级算
+# 合成结果：机械化武器用游戏自己的 get_combined_weapon（只复制、不随机：合并机械化属性与强度）；诅咒武器见 cursed_upgrade
 static func combined_weapon(w, partner, p: int):
 	if (w.is_meca or partner != null and partner.is_meca) and not w.is_cursed and not (partner != null and partner.is_cursed):
 		return ItemService.get_combined_weapon(w, partner, p)
+	if w.is_cursed or partner != null and partner.is_cursed:
+		var cursed = cursed_upgrade(w, partner, p)
+		if cursed != null:
+			return cursed
 	return w.upgrades_into
+
+
+# 诅咒武器合成（ItemService._curse_upgrade）：下一级重新诅咒，强度随机但不低于两把中较高的强度。
+# 这里取“不低于两把的较高者、也不低于本波诅咒强度的中位数”，不随机；诅咒关闭或没有 DLC1 时 null（按普通下一级）
+static func cursed_upgrade(w, partner, p: int):
+	var active = ProgressData.is_curse_active() if ProgressData.has_method("is_curse_active") else "abyssal_terrors" in ProgressData.active_update_data
+	if not active or not ItemService.has_method("_get_curse_factor"):
+		return null
+	var d = ItemService.get_dlc_data_by_id("abyssal_terrors")
+	if d == null or w.upgrades_into == null:
+		return null
+	var factor = ItemService._get_curse_factor(w)
+	if partner != null:
+		factor = max(factor, ItemService._get_curse_factor(partner))
+	var mid = d.cursed_item_base_percent_modifier + d.cursed_item_percent_modifier_increase_each_wave * min(20, RunData.current_wave - 1)
+	return d.curse_item(w.upgrades_into, p, true, max(factor, mid / 100.0))

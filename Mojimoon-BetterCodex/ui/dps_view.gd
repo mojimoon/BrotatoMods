@@ -2,7 +2,7 @@ extends Reference
 
 # DPS 变化的显示（设置“DPS 变化”，默认开）。计算在 dps.gd（理论值：武器自己的 DPS 只作比较用，变化都按百分比显示）。
 #   商店商品 / 升级 / 箱子里的道具（获得）：道具、升级 → “DPS：+x%”；武器 → 武器属性末尾（见 weapon_gain_text）
-#   背包里已有的（弹窗）：武器 → “DPS：58.2 (x%)”（x% = 占总 DPS 的比例）“合成 DPS：+x%”；道具 → “回收 DPS：-x%”（回收 / 合成用游戏自己的词）
+#   背包里已有的（弹窗）：武器 → “DPS：58.2 (x%)”（x% = 占总 DPS 的比例）“合成 DPS：+x%”（合成用游戏自己的词）；已有道具不显示（原版不能出售道具）
 # 只在局内（商店 / 战斗场景）显示；图鉴、选择界面不显示；DPS 不变的道具不加行。
 # 机械化的物品照常显示（未选的两个机械化属性不计入）；机械化升级时的属性选择 / 升级预览不显示（预览是未拥有的副本，空间也不够）。
 
@@ -57,7 +57,9 @@ static func decorate(desc, item, p: int, item_count: int = 1) -> void:
 		if text != "":
 			stats.bbcode_text += "\n" + text
 	else:
-		var text = item_gain_text(item, p, item_count) if ctx == "gain" else item_owned_text(item, p)
+		if ctx != "gain":	# 原版不能出售道具：已有道具不显示
+			return
+		var text = item_gain_text(item, p, item_count)
 		if text != "":
 			_add_line(desc, text)
 
@@ -117,19 +119,6 @@ static func item_gain_text(it, p: int, item_count: int = 1) -> String:
 	if _unchanged(base.total, after.total):
 		return ""
 	return _stat(_t("BC_DPS"), change(base.total, after.total))
-
-
-# 已有道具：失去它之后（回收 / 退款类 mod）；不变时不显示
-static func item_owned_text(it, p: int) -> String:
-	if not RunData.get_player_items_ref(p).has(it):
-		return ""
-	var base = DPS.totals(p)
-	if base.total <= 0:
-		return ""
-	var after = DPS.simulate(p, [], [it])
-	if _unchanged(base.total, after.total):
-		return ""
-	return _stat(_t("MENU_RECYCLE") + " " + _t("BC_DPS"), change(base.total, after.total))
 
 
 static func _unchanged(before: float, after: float) -> bool:

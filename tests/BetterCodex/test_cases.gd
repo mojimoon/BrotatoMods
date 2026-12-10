@@ -1167,7 +1167,29 @@ func test_dps_formula() -> void:
 	_dps_weapons(["weapon_torch_1"])
 	var torch = RunData.players_data[0].weapons[0]
 	var ts = torch.get_current_stats(0)
-	_check(Dps.burn_dps(torch, ts, 0, 1.0 / Dps.attack_seconds(ts, 0)) > 0, "torch burning counted")
+	_check(Dps.weapon_parts(torch, 0).burn > 0, "torch burning counted")
+	# 燃烧默认不叠加：两把火炬的燃烧部分小于各自燃烧之和；有燃烧可叠加（烈火燎原）时正好是和
+	RunData.add_weapon(_weapon("weapon_torch_1"), 0)
+	Utils.reset_stat_caches()
+	var direct = 0.0
+	var sum = 0.0
+	for tw in RunData.players_data[0].weapons:
+		var wp = Dps.weapon_parts(tw, 0)
+		direct += wp.direct
+		sum += wp.burn * wp.cover / wp.tick
+	var shared = Dps.totals(0).total - direct
+	_check(sum > 0 and shared < sum - 0.0001, "shared burn: %s < sum %s" % [shared, sum])
+	RunData.players_data[0].effects[Keys.burning_stacks_hash] = 1
+	var stacked = Dps.totals(0).total - direct
+	_check(abs(stacked - sum) < 0.0001, "stacking burn: %s vs sum %s" % [stacked, sum])
+	RunData.players_data[0].effects[Keys.burning_stacks_hash] = 0
+	# 范围不影响近战 DPS（实战只挥到目标处）
+	_setup_player()
+	_dps_weapons(["weapon_knife_1", "weapon_spear_1"])
+	var k0 = Dps.totals(0).total
+	_set_stat(Keys.stat_range_hash, 60)
+	_check(abs(Dps.totals(0).total - k0) < 0.0001, "range is neutral for melee: %s vs %s" % [Dps.totals(0).total, k0])
+	_set_stat(Keys.stat_range_hash, 0)
 	_setup_player()
 	_eq(Dps.totals(0).total, 0.0, "no weapons")
 
@@ -1445,6 +1467,24 @@ func test_dps_battle_upgrade():
 				lines += 1
 		print("    upgrades: ", texts)
 		_check(forced.size() > 0 and lines >= min(cards.size(), forced.size()), "dps line on every dps upgrade: %s" % str(texts))
+		# 波次结束的箱子道具（还没有这件道具）：显示获得后的变化
+		var pc = cards[0].find_parent("UpgradesUIPlayerContainer*")
+		if pc == null:
+			for n in _all(ui):
+				if n.has_method("show_item"):
+					pc = n
+					break
+		_check(pc != null, "upgrades player container")
+		if pc != null:
+			pc.show_item(_item("item_coffee"))
+			yield(_wait(2), "completed")
+			_check(_dps_line(pc._item_description) != "", "crate item shows dps change")
+			pc.show_upgrades_for_level(2)
+			yield(_wait(2), "completed")
+			cards = []
+			for n in _all(ui):
+				if n is UpgradeUI and n.is_visible_in_tree():
+					cards.push_back(n)
 		cards[0]._on_ChooseButton_pressed()
 		for i in 300:
 			yield(tree, "idle_frame")
@@ -1505,3 +1545,35 @@ func test_dps_coop():
 	RunData.set_player_count(1)
 	Utils.reset_stat_caches()
 	RunData.bc_reset_mutable_counts()
+
+
+# 诅咒武器合成：结果仍是诅咒武器（强度不低于两把中较高的），合成后 DPS 上升（曾按普通下一级算成负数）
+func test_dps_cursed_combine() -> void:
+	if Preview.dlc(Preview.DLC1) == null or not ProgressData.is_curse_active():
+		print("  (no DLC1: skipped)")
+		return
+	var Dps = load(DIR + "dps.gd")
+	RunData.current_wave = 19
+	for id in ["weapon_wand_3", "weapon_thunder_sword_3"]:
+		_setup_player()
+		RunData.current_wave = 19
+		var w = _weapon(id)
+		if w == null:
+			continue
+		var c = Preview.cursed(w, 90)
+		var a = RunData.add_weapon(c, 0)
+		RunData.add_weapon(c, 0)
+		for i in 4:
+			RunData.add_weapon(Preview.cursed(_weapon("weapon_wand_1"), 50), 0)
+		Utils.reset_stat_caches()
+		var plan = Dps.weapon_combine_plan(a, 0)
+		_check(plan != null and plan.add[0].is_cursed and plan.add[0].tier == c.tier + 1, id + ": combined weapon is the next tier, still cursed")
+		# 商店买同名诅咒武器（武器栏满）→ 与已有的合成：武器数量不变、一把升级，DPS 应上升
+		var shop_plan = Dps.weapon_buy_plan(c, 0)
+		_check(shop_plan != null and shop_plan.combine and shop_plan.add[0].is_cursed, id + ": buying with full slots combines into a cursed weapon")
+		if shop_plan != null:
+			var base = Dps.totals(0).total
+			var after = Dps.simulate(0, [], [], shop_plan.add, shop_plan.remove).total
+			_check(after > base, "%s: buy + combine raises dps %s -> %s" % [id, base, after])
+	RunData.current_wave = 1
+	_setup_player()
