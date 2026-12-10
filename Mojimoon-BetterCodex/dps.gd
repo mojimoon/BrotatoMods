@@ -115,6 +115,12 @@ static func totals(p: int) -> Dictionary:
 	return {"total": total, "weapons": out}
 
 
+# 比较的基准：与 simulate 同样重新计算（缓存与联动属性），只是不做改动。
+# 直接用 totals 不行：联动属性（如“每 25 材料 +1% 伤害”）在商店里不随材料实时刷新，沙盒里重新算后两边不一致，无关的升级也会显示 ±x%
+static func baseline(p: int) -> Dictionary:
+	return simulate(p)
+
+
 static func dps_of(t: Dictionary, w) -> float:
 	for e in t.weapons:
 		if e[0] == w:

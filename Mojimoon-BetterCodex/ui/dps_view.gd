@@ -73,29 +73,29 @@ static func _add_line(desc, text: String) -> void:
 	box.visible = true
 
 
-# 买武器：有空位 → “DPS：18.1 (+34.7%)”（这把武器加入后的 DPS、总 DPS 变化）；没空位能合成 → “合成 DPS：+x%”；
-# 都不行 → “替换 某武器 DPS：+x%”（回收 DPS 最低的两把之一再买，取总 DPS 更高的）
+# 买武器（值 = 武器自己的 DPS，合成时为合成后那把的 DPS；括号里是总 DPS 变化）：
+#   有空位 → “DPS：18.1 (+34.7%)”；没空位能合成 → “合成 DPS：25.3 (+18.5%)”；
+#   都不行 → “替换 某武器 DPS：18.1 (-3.2%)”（回收 DPS 最低的两把之一再买，取总 DPS 更高的）
 static func weapon_gain_text(w, p: int) -> String:
-	var base = DPS.totals(p)
+	var base = DPS.baseline(p)
 	if base.total <= 0:	# 还没有武器：只显示这把的 DPS
 		return _stat(_t("BC_DPS"), fmt(DPS.dps_of(DPS.simulate(p, [], [], [w]), w)))
 	var plan = DPS.weapon_buy_plan(w, p)
-	if plan != null and not plan.combine:
-		var after = DPS.simulate(p, [], [], plan.add)
-		return _stat(_t("BC_DPS"), fmt(DPS.dps_of(after, w)) + _paren(change(base.total, after.total)))
 	if plan != null:
-		return _stat(_t("MENU_COMBINE") + " " + _t("BC_DPS"), change(base.total, DPS.simulate(p, [], [], plan.add, plan.remove).total))
+		var after = DPS.simulate(p, [], [], plan.add, plan.remove)
+		var label = _t("MENU_COMBINE") + " " + _t("BC_DPS") if plan.combine else _t("BC_DPS")
+		return _stat(label, fmt(DPS.dps_of(after, plan.add[0])) + _paren(change(base.total, after.total)))
 	var rep = DPS.weapon_replace_plan(w, p, base)
 	if rep == null:
 		return ""
-	return _stat(_t("BC_DPS_REPLACE").format([rep.replaced.get_name_text()]) + " " + _t("BC_DPS"), change(base.total, rep.result.total))
+	return _stat(_t("BC_DPS_REPLACE").format([rep.replaced.get_name_text()]) + " " + _t("BC_DPS"), fmt(DPS.dps_of(rep.result, w)) + _paren(change(base.total, rep.result.total)))
 
 
 # 已有武器：“DPS：11 (21.2%)” = DPS 与占总 DPS 的比例（回收就是失去这部分，不另列），能合成时合成后的变化
 static func weapon_owned_text(w, p: int) -> String:
 	if not RunData.get_player_weapons_ref(p).has(w):
 		return ""
-	var base = DPS.totals(p)
+	var base = DPS.baseline(p)
 	if base.total <= 0:
 		return ""
 	var own = DPS.dps_of(base, w)
@@ -109,7 +109,7 @@ static func weapon_owned_text(w, p: int) -> String:
 
 # 获得道具 / 升级（商店可能一次给多个：item_count）；不变时不显示
 static func item_gain_text(it, p: int, item_count: int = 1) -> String:
-	var base = DPS.totals(p)
+	var base = DPS.baseline(p)
 	if base.total <= 0:
 		return ""
 	var items = []

@@ -1374,6 +1374,62 @@ func test_dps_simulate_matches_real() -> void:
 	_setup_player()
 
 
+# 随武器数量 / 品质 / 种类变化的效果（国王 IV / I 级武器加成、多面手每把武器 -5% 伤害、焦点每种武器 -3% 攻速、博学家）：模拟 == 真实加入
+func test_dps_weapon_count_effects() -> void:
+	var Dps = load(DIR + "dps.gd")
+	var bad = []
+	var moved = []
+	for ch in ["character_king", "character_multitasker", "character_generalist", "character_well_rounded"]:
+		for c in ["weapon_pistol_1", "weapon_pistol_4", "weapon_knife_1", "remove", "combine", "item_focus"]:
+			_setup_player()
+			var cd = null
+			for x in ItemService.characters:
+				if x.my_id == ch:
+					cd = x
+			if cd == null:
+				continue
+			RunData.players_data[0].items = []
+			RunData.add_character(cd, 0)
+			_dps_weapons(["weapon_pistol_1", "weapon_pistol_1", "weapon_smg_4"])
+			LinkedStats.reset_player(0)
+			var pd = RunData.players_data[0]
+			var base = Dps.totals(0)
+			var sim
+			if c == "remove":
+				sim = Dps.simulate(0, [], [], [], [pd.weapons[2]])
+				RunData.remove_weapon(pd.weapons[2], 0)
+			elif c == "combine":
+				var plan = Dps.weapon_combine_plan(pd.weapons[0], 0)
+				sim = Dps.simulate(0, [], [], plan.add, plan.remove)
+				for w in plan.remove:
+					RunData.remove_weapon(w, 0)
+				for w in plan.add:
+					RunData.add_weapon(w, 0)
+			elif c.begins_with("item_"):
+				sim = Dps.simulate(0, [_item(c)])
+				RunData.add_item(_item(c), 0)
+			else:
+				sim = Dps.simulate(0, [], [], [_weapon(c)])
+				RunData.add_weapon(_weapon(c), 0)
+			Utils.reset_stat_caches()
+			LinkedStats.reset_player(0)
+			var real = Dps.totals(0)
+			# 已有那把 SMG 的 DPS 随武器数量变化（多面手加武器下降等）
+			var s_smg = Dps.dps_of(sim, sim.weapons[sim.weapons.size() - 1][0]) if c == "remove" else sim.weapons[min(2, sim.weapons.size() - 1)][1]
+			var r_smg = real.weapons[min(2, real.weapons.size() - 1)][1]
+			if abs(sim.total - real.total) > 0.0001 * max(1.0, real.total) or abs(s_smg - r_smg) > 0.0001 * max(1.0, r_smg):
+				bad.push_back("%s %s: %s vs %s" % [ch, c, sim.total, real.total])
+			# 多面手多一把武器：已有手枪伤害 -5%（SMG 伤害太小，取整后看不出）
+			if c == "weapon_knife_1" and ch == "character_multitasker" and not real.weapons[0][1] < base.weapons[0][1]:
+				moved.push_back("multitasker: extra weapon should lower others")
+			# 国王：失去 IV 级武器后，I 级手枪的伤害 / 攻速跟着变
+			if c == "remove" and ch == "character_king" and not real.weapons[0][1] < base.weapons[0][1]:
+				moved.push_back("king: losing tier IV should lower others")
+	_check(bad.empty(), "%d mismatches: %s" % [bad.size(), str(bad)])
+	_check(moved.empty(), str(moved))
+	_setup_player()
+
+
 func _dps_count(_a = null, _b = null, _c = null, _d = null, counter = null) -> void:
 	if counter is Dictionary:
 		counter.n += 1
@@ -1464,6 +1520,11 @@ func test_dps_shop_ui():
 		_check(t0.find(View._stat(TranslationServer.translate("MENU_COMBINE") + " " + dps_word, "")) >= 0, "full: combine for the same weapon")
 		var rep = TranslationServer.translate("BC_DPS_REPLACE").format([_weapon("weapon_pistol_1").get_name_text()])
 		_check(t1.find(View._stat(rep + " " + dps_word, "")) >= 0, "full: replace the pistol: " + t1.right(max(0, t1.length() - 80)))
+		# 合成 / 替换也列出具体值：“…DPS：25.3 ([color=…]+x%…)”
+		var rx = RegEx.new()
+		rx.compile("DPS\\[/color\\][:：] ?[0-9.]+ \\(\\[color=")
+		_check(rx.search(t0) != null, "full: combine line has a value: " + t0.right(max(0, t0.length() - 80)))
+		_check(rx.search(t1) != null, "full: replace line has a value: " + t1.right(max(0, t1.length() - 80)))
 	RunData.players_data[0].effects[Keys.weapon_slot_hash] = 6
 	Utils.reset_stat_caches()
 	tree.current_scene = prev
@@ -1577,6 +1638,27 @@ func test_dps_battle_upgrade():
 				lines += 1
 		print("    upgrades: ", texts)
 		_check(forced.size() > 0 and lines >= min(cards.size(), forced.size()), "dps line on every dps upgrade: %s" % str(texts))
+		# 与输出无关的升级：不显示 DPS 行（曾出现 -0.x%）
+		var View = load(DIR + "ui/dps_view.gd")
+		var Dps = load(DIR + "dps.gd")
+		var bad = []
+		for u in ItemService.upgrades:
+			if u == null:
+				continue
+			var keys = []
+			for e in u.effects:
+				keys.push_back(e.key)
+			var neutral = true
+			for k in keys:
+				if not k in ["stat_max_hp", "stat_armor", "stat_harvesting", "stat_hp_regeneration", "stat_dodge", "stat_speed", "stat_luck", "stat_lifesteal"]:
+					neutral = false
+			if neutral:
+				var txt = View.item_gain_text(u, 0)
+				if txt != "":
+					var b = Dps.totals(0).total
+					var a2 = Dps.simulate(0, [u]).total
+					bad.push_back("%s %s (%s -> %s)" % [u.my_id, txt, b, a2])
+		_check(bad.empty(), "non-damage upgrades show no dps line: %s" % str(bad.slice(0, 4)))
 		# 波次结束的箱子道具（还没有这件道具）：显示获得后的变化
 		var pc = cards[0].find_parent("UpgradesUIPlayerContainer*")
 		if pc == null:
@@ -1754,3 +1836,31 @@ func test_coop_settings():
 	RunData.set_player_count(1)
 	Utils.reset_stat_caches()
 	RunData.bc_reset_mutable_counts()
+
+
+# 与输出无关的升级 / 道具不显示 DPS 行：联动属性（如“每 25 材料 +1% 伤害”）在商店里不随材料实时刷新，
+# 比较前后时两边都要按同样的方式重新计算（曾出现 DPS：-0.x%）
+func test_dps_neutral_with_stale_links():
+	var View = load(DIR + "ui/dps_view.gd")
+	for ch in ["character_saver", "character_streamer"]:
+		_setup_player(ch)
+		if RunData.players_data[0].current_character.my_id != ch:
+			continue
+		RunData.add_item(RunData.players_data[0].current_character, 0)
+		_dps_weapons(["weapon_pistol_1", "weapon_knife_1"])
+		RunData.players_data[0].gold = 1000
+		LinkedStats.reset_player(0)
+		Utils.reset_stat_caches()
+		RunData.players_data[0].gold = 437	# 买东西后材料变了，联动属性还没刷新
+		var bad = []
+		for u in ItemService.upgrades:
+			if u == null:
+				continue
+			var neutral = true
+			for e in u.effects:
+				if not e.key in ["stat_max_hp", "stat_armor", "stat_harvesting", "stat_hp_regeneration", "stat_dodge", "stat_speed", "stat_luck"]:
+					neutral = false
+			if neutral and View.item_gain_text(u, 0) != "":
+				bad.push_back(u.my_id + " " + View.item_gain_text(u, 0))
+		_check(bad.empty(), "%s: neutral upgrades show nothing: %s" % [ch, str(bad.slice(0, 3))])
+	_setup_player()
