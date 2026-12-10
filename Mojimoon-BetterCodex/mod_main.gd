@@ -5,13 +5,14 @@ extends Node
 #   详情：标签与关联道具跳转、诅咒 / 机械化 / 异变预览、攻速计算器（实际冷却）、价格计算
 #   商店：右键 / C / R3 打开图鉴定位到商品或已有物品
 #   武器 / 难度选择界面：当前角色的偏好标签、禁用道具、异变预览，点击打开图鉴并筛选
+#   局内理论 DPS：各武器 DPS 与占比，商品 / 升级 / 回收的 DPS 变化（dps.gd、ui/dps_view.gd）
 
 const MOD_ID = "Mojimoon-BetterCodex"
 const MOD_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
 const SETTINGS_PATH = "user://Mojimoon-BetterCodex.json"
 
 var font_cache := {}	# ui/fonts.gd：按字号缓存的字体
-var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_preview": "default", "hotkey": KEY_C, "char_info": true}
+var settings := {"badge_price": true, "badge_limit": true, "badge_source": true, "unlock_all": false, "shop_hint": true, "right_click": true, "mut_preview": "default", "hotkey": KEY_C, "char_info": true, "dps": true}
 var _kept := {}	# 反复 load 的脚本：没人引用时会被卸载，下次 load 要重新编译（extras.gd 连同 preload 约 20 ms）
 
 

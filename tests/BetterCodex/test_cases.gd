@@ -510,7 +510,7 @@ func test_shop_open_codex():
 	yield(_wait(10), "completed")
 	var hook = shop.get_node_or_null("BCShopHook")
 	_check(hook != null, "hook attached")
-	if OS.get_environment("BC_MODE") == "compat":
+	if OS.get_environment("BC_MODE") == "compat" and OS.get_environment("BC_RF") == "1":
 		_check(shop.get_node_or_null("ItemRefundController") != null, "ItemRefund attached")
 	if hook != null:
 		# 已有武器元素：命中测试 → 打开图鉴，定位到 T2，诅咒预设为 70%
@@ -1137,3 +1137,209 @@ func test_broeditor_bans():
 	else:
 		be.profiles.erase(c.my_id)
 	_eq(str(Extras.broeditor_bans(c)), str({"items": [], "weapons": []}), "no profile: no bans")
+
+
+# ---- DPS 变化（dps.gd、ui/dps_view.gd） ----
+
+func _dps_weapons(ids: Array) -> void:
+	for id in ids:
+		RunData.add_weapon(_weapon(id), 0)
+	Utils.reset_stat_caches()
+
+
+# 每把武器 = 伤害 × 弹丸 × 暴击期望 / tooltip 冷却；暴击率、攻速会提高 DPS（参考 mod 的暴击率一直显示 0）
+func test_dps_formula() -> void:
+	var Dps = load(DIR + "dps.gd")
+	_dps_weapons(["weapon_pistol_1", "weapon_knife_1"])
+	var t = Dps.totals(0)
+	_eq(t.weapons.size(), 2, "two weapons")
+	var w = RunData.players_data[0].weapons[0]
+	var s = w.get_current_stats(0)
+	var expect = s.damage * max(1, s.nb_projectiles) * (1.0 + s.crit_chance * (s.crit_damage - 1.0)) / s.get_cooldown_value(0, 1.0)
+	_check(abs(t.weapons[0][1] - expect) < 0.0001, "pistol dps %s vs %s" % [t.weapons[0][1], expect])
+	_check(t.total > 0 and abs(t.total - t.weapons[0][1] - t.weapons[1][1]) < 0.0001, "total is the sum")
+	for k in [Keys.stat_crit_chance_hash, Keys.stat_attack_speed_hash, Keys.stat_percent_damage_hash, Keys.stat_ranged_damage_hash]:
+		_set_stat(k, 20)
+		_check(Dps.totals(0).total > t.total, "%s raises dps" % Keys.hash_to_string[k])
+		_set_stat(k, 0)
+	# 武器自带燃烧计入（火炬）；没有武器时 0
+	_setup_player()
+	_dps_weapons(["weapon_torch_1"])
+	var torch = RunData.players_data[0].weapons[0]
+	var ts = torch.get_current_stats(0)
+	_check(Dps.burn_dps(torch, ts, 0, 1.0 / Dps.attack_seconds(ts, 0)) > 0, "torch burning counted")
+	_setup_player()
+	_eq(Dps.totals(0).total, 0.0, "no weapons")
+
+
+# 沙盒模拟 = 真的获得 / 失去之后的 DPS；模拟前后玩家数据、缓存完全不变，不发信号
+func test_dps_simulate_matches_real() -> void:
+	var Dps = load(DIR + "dps.gd")
+	var counter = {"n": 0}
+	var bad = []
+	var dirty = []
+	var cases = []
+	for it in ItemService.items:
+		if not it.is_meca:
+			cases.push_back(["item", it])
+	for u in ItemService.upgrades:
+		cases.push_back(["upgrade", u])
+	for w in ItemService.weapons:
+		if not w.is_meca:
+			cases.push_back(["weapon", w])
+	cases.push_back(["remove_weapon", null])
+	cases.push_back(["remove_item", _item("item_alien_eyes")])
+	var t0 = OS.get_ticks_usec()
+	var sim_us = 0
+	for c in cases:
+		_setup_player()
+		_dps_weapons(["weapon_pistol_1", "weapon_knife_1", "weapon_smg_1"])
+		if c[0] == "remove_item":
+			RunData.add_item(c[1], 0)
+		RunData.add_item(_item("item_alien_eyes"), 0)	# 有一些已有属性与联动
+		Utils.reset_stat_caches()
+		var pd = RunData.players_data[0]
+		var before = [pd.effects, pd.effects.hash(), pd.weapons.size(), pd.items.size(), Utils._stat_caches[0], LinkedStats.player_stats[0], str(pd.active_sets)]
+		var base = Dps.totals(0).total
+		for sig in ["stats_updated", "stat_added", "stat_removed"]:
+			RunData.connect(sig, self, "_dps_count", [counter])
+		var t1 = OS.get_ticks_usec()
+		var sim
+		match c[0]:
+			"item", "upgrade", "remove_item":
+				sim = Dps.simulate(0, [c[1]] if c[0] != "remove_item" else [], [c[1]] if c[0] == "remove_item" else [])
+			"weapon":
+				sim = Dps.simulate(0, [], [], [c[1]])
+			"remove_weapon":
+				sim = Dps.simulate(0, [], [], [], [pd.weapons[1]])
+		sim_us += OS.get_ticks_usec() - t1
+		for sig in ["stats_updated", "stat_added", "stat_removed"]:
+			RunData.disconnect(sig, self, "_dps_count")
+		var after = [pd.effects, pd.effects.hash(), pd.weapons.size(), pd.items.size(), Utils._stat_caches[0], LinkedStats.player_stats[0], str(pd.active_sets)]
+		if str(before) != str(after) or abs(Dps.totals(0).total - base) > 0.0001:
+			dirty.push_back(c[0] + " " + str(c[1].my_id if c[1] else ""))
+		match c[0]:
+			"item":
+				RunData.add_item(c[1], 0)
+			"upgrade":
+				RunData.add_upgrade(c[1], 0)
+			"weapon":
+				RunData.add_weapon(c[1], 0)
+			"remove_weapon":
+				RunData.remove_weapon(pd.weapons[1], 0)
+			"remove_item":
+				RunData.remove_item(c[1], 0)
+		Utils.reset_stat_caches()
+		LinkedStats.reset_player(0)
+		var real = Dps.totals(0).total
+		var real_w = Dps.totals(0).weapons.size()
+		if abs(sim.total - real) > 0.0001 * max(1.0, real) or sim.weapons.size() != real_w:
+			bad.push_back("%s %s: %s vs %s" % [c[0], c[1].my_id if c[1] else "", sim.total, real])
+	_check(dirty.empty(), "state restored: %s" % str(dirty.slice(0, 5)))
+	_eq(counter.n, 0, "no signals during simulation")
+	_check(bad.empty(), "%d mismatches: %s" % [bad.size(), str(bad.slice(0, 6))])
+	print("    simulate: %d cases, avg %.2f ms (total %d ms incl. real adds)" % [cases.size(), sim_us / 1000.0 / cases.size(), (OS.get_ticks_usec() - t0) / 1000])
+	_setup_player()
+
+
+func _dps_count(_a = null, _b = null, _c = null, _d = null, counter = null) -> void:
+	if counter is Dictionary:
+		counter.n += 1
+	elif _b is Dictionary:
+		_b.n += 1
+	elif _c is Dictionary:
+		_c.n += 1
+	elif _d is Dictionary:
+		_d.n += 1
+	elif _a is Dictionary:
+		_a.n += 1
+
+
+# 商店：商品卡片 / 已有武器弹窗里有 DPS 变化，设置关掉后没有
+func test_dps_shop_ui():
+	var Dps = load(DIR + "dps.gd")
+	_dps_weapons(["weapon_pistol_1", "weapon_pistol_1"])
+	RunData.current_wave = 3
+	ItemService.init_unlocked_pool()
+	# 找一个会提高 DPS 的道具
+	var good = null
+	var base = Dps.totals(0).total
+	for id in ["item_coffee", "item_alien_eyes", "item_scope", "item_spyglass"]:
+		var it = _item(id)
+		if it != null and Dps.simulate(0, [it]).total > base * 1.001:
+			good = it
+			break
+	if good == null:
+		for it in ItemService.items:
+			if not it.is_meca and Dps.simulate(0, [it]).total > base * 1.001:
+				good = it
+				break
+	_check(good != null, "an item that raises dps")
+	var shop = load("res://ui/menus/shop/shop.tscn").instance()
+	var prev = tree.current_scene
+	tree.root.add_child(shop)
+	tree.current_scene = shop
+	yield(_wait(10), "completed")
+	var cards = []
+	for n in _all(shop):
+		if n is ShopItem and n.is_visible_in_tree():
+			cards.push_back(n)
+	_check(cards.size() >= 2, "two shop cards")
+	var dps_word = TranslationServer.translate("BC_DPS")
+	if cards.size() >= 2 and good != null:
+		cards[0].set_shop_item(good, 3)
+		cards[1].set_shop_item(_weapon("weapon_pistol_1"), 3)
+		yield(_wait(2), "completed")
+		_check(_dps_line(cards[0]._item_description) != "", "item card has dps line")
+		_check(_dps_line(cards[0]._item_description).find("+") >= 0, "positive change: " + _dps_line(cards[0]._item_description))
+		var wtext = cards[1]._item_description.get_weapon_stats().bbcode_text
+		_check(wtext.find(dps_word + "[/color] ") >= 0 and wtext.find("(+") == -1 and wtext.find(" ([color=#") >= 0, "weapon card: own dps (total change): " + wtext.right(max(0, wtext.length() - 80)))
+		# 关掉设置：卡片刷新后没有
+		m.settings["dps"] = false
+		shop.get_node("BCShopHook").refresh_dps()
+		yield(_wait(2), "completed")
+		_eq(_dps_line(cards[0]._item_description), "", "setting off: no item line")
+		_check(cards[1]._item_description.get_weapon_stats().bbcode_text.find(dps_word) == -1, "setting off: no weapon line")
+		m.settings["dps"] = true
+	# 已有武器的弹窗：占比、回收、合成（两把 1 级手枪可合成）
+	var popup = shop._get_item_popup(0)
+	var el = null
+	for n in _all(shop):
+		if n is InventoryElement and n.item is WeaponData and n.is_visible_in_tree():
+			el = n
+			break
+	_check(el != null, "owned weapon element")
+	if el != null:
+		popup.display_item_data(el.item, el, true)
+		yield(_wait(3), "completed")
+		var desc = _desc_in(popup)
+		var text = desc.get_weapon_stats().bbcode_text if desc != null else ""
+		_check(text.find(TranslationServer.translate("BC_DPS_SHARE").format(["50%"])) >= 0, "share 50%: " + text.right(max(0, text.length() - 200)))
+		_check(text.find(TranslationServer.translate("MENU_RECYCLE") + ": ") >= 0, "recycle line")
+		_check(text.find(TranslationServer.translate("MENU_COMBINE") + ": ") >= 0, "combine line")
+		popup.hide()
+	# 武器栏满了：同名武器 → 合成；其他武器 → 替换总 DPS 最低损失的一把
+	RunData.players_data[0].effects[Keys.weapon_slot_hash] = 2
+	Utils.reset_stat_caches()
+	if cards.size() >= 2:
+		cards[0].set_shop_item(_weapon("weapon_pistol_1"), 3)
+		cards[1].set_shop_item(_weapon("weapon_smg_1"), 3)
+		yield(_wait(2), "completed")
+		var t0 = cards[0]._item_description.get_weapon_stats().bbcode_text
+		var t1 = cards[1]._item_description.get_weapon_stats().bbcode_text
+		_check(t0.find(TranslationServer.translate("MENU_COMBINE") + ": " + "[color=#eae2b0]" + dps_word) >= 0, "full: combine for the same weapon")
+		var rep = TranslationServer.translate("BC_DPS_REPLACE").format([_weapon("weapon_pistol_1").get_name_text()])
+		_check(t1.find(rep + ": ") >= 0, "full: replace the pistol: " + t1.right(max(0, t1.length() - 80)))
+	RunData.players_data[0].effects[Keys.weapon_slot_hash] = 6
+	Utils.reset_stat_caches()
+	tree.current_scene = prev
+	tree.root.remove_child(shop)
+	shop.queue_free()
+	yield(_wait(3), "completed")
+
+
+func _dps_line(desc) -> String:
+	for n in desc.get_effects().get_children():
+		if n.name.begins_with("BCDpsLine") and not n.is_queued_for_deletion():
+			return n.text_descr.bbcode_text
+	return ""

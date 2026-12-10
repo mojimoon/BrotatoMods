@@ -33,6 +33,7 @@
 - **Better shop**:
   - Right-click an item or weapon (or hover it and press **C**, gamepad **R3**) to open it in the codex. If an owned cursed or mecha item or weapon is opened, it also shows its actual strength.
   - Mutation preview is appended to descriptions of the character and items. If mutation fruits cannot drop yet, a hint in the bottom-left corner shows how many more items are needed.
+  - **DPS change**: shop items, level-up upgrades and crate items show how much they change your total DPS (e.g. "DPS +12.3%"). Weapons show their DPS and the change (with full slots: after combining, or replacing the weapon that loses the least). Owned weapons show their DPS and share of the total, plus the change after recycling or combining. Theoretical single-target DPS: damage, projectiles, crit, cooldown and the weapon's own burning; damage-dealing items and mecha are not counted yet.
 - **Better performance**: reduces the codex opening time to about 10 ms.
 - Dependency-free. Supports all 13 game languages. Compatible with mods like ImprovedTooltips and BroEditor.
 
@@ -49,6 +50,7 @@ You can also click **Settings** in the item / weapon codex to customize your exp
   - Right-click to jump to codex (turn off if you have other mods that use right-click; default: on)
   - Jump to codex hotkey (default: C, gamepad R3)
   - **Enable mutation preview**: default (when mutation fruits can drop) / evolution <= 0 / off
+  - DPS change (shop, upgrades, inventory) (default: on)
 
 
 If you like this mod, please consider liking, favoriting and sharing it, thank you! Comments and suggestions are also very welcome!
@@ -79,6 +81,7 @@ If you like this mod, please consider liking, favoriting and sharing it, thank y
 [list]
 [*]Right-click an item or weapon (or hover it and press [b]C[/b], gamepad [b]R3[/b]) to open it in the codex. If an owned cursed or mecha item or weapon is opened, it also shows its actual strength.
 [*]Mutation preview is appended to descriptions of the character and items. If mutation fruits cannot drop yet, a hint in the bottom-left corner shows how many more items are needed.
+[*][b]DPS change[/b]: shop items, level-up upgrades and crate items show how much they change your total DPS (e.g. "DPS +12.3%"). Weapons show their DPS and the change (with full slots: after combining, or replacing the weapon that loses the least). Owned weapons show their DPS and share of the total, plus the change after recycling or combining. Theoretical single-target DPS: damage, projectiles, crit, cooldown and the weapon's own burning; damage-dealing items and mecha are not counted yet.
 [/list]
 [*][b]Better performance[/b]: reduces the codex opening time to about 10 ms.
 [*]Dependency-free. Supports all 13 game languages. Compatible with mods like ImprovedTooltips and BroEditor.
@@ -99,6 +102,7 @@ You can also click [b]Settings[/b] in the item / weapon codex to customize your 
 [*]Right-click to jump to codex (turn off if you have other mods that use right-click; default: on)
 [*]Jump to codex hotkey (default: C, gamepad R3)
 [*][b]Enable mutation preview[/b]: default (when mutation fruits can drop) / evolution <= 0 / off
+[*]DPS change (shop, upgrades, inventory) (default: on)
 [/list]
 
 [pullquote]If you like this mod, please consider liking, favoriting and sharing it, thank you! Comments and suggestions are also very welcome![/pullquote]
@@ -153,6 +157,7 @@ Character tags, banned items and the mutation preview
 - **更好的商店**：
   - 右键商品或已有的武器 / 道具（或悬停后按 **C**，手柄 **R3**），在图鉴里打开它。如果是已有的诅咒或机械化武器 / 道具，还会显示它们的实际强度。
   - 角色和道具还会显示异变预览。还不能掉落异变果时，左下角提示还差几个道具。
+  - **DPS 变化**：商品、升级、箱子里的道具显示获得后总 DPS 的变化（如“DPS +12.3%”）；武器显示它的 DPS 与总 DPS 变化（武器栏满时按合成，或替换损失最小的一把武器计算）；已有武器显示它的 DPS 与占比、回收 / 合成后的变化。按单目标的理论值计算：伤害、弹丸数、暴击、冷却与武器自带的燃烧；暂不计入造成伤害的道具与机械化。
 - **更好的性能**：大幅度优化了图鉴的打开速度，只需约 10 毫秒。
 - 免依赖设计，支持游戏全部 13 种语言。兼容 ImprovedTooltips 和 BroEditor 等 mod。
 
@@ -169,6 +174,7 @@ Character tags, banned items and the mutation preview
   - 右键跳转图鉴（关掉这个功能可以避免和其他 mod 的右键冲突；默认：开）
   - 跳转图鉴快捷键（默认：C，手柄 R3）
   - **启用异变预览**：默认（可掉落异变果时）/ 进化 <= 0 / 关
+  - DPS 变化（商品 / 升级 / 背包）（默认开）
 
 如果你喜欢这个 mod，欢迎点赞、收藏、转发，多谢啦！有问题或建议欢迎在评论区留言！
 
@@ -198,6 +204,7 @@ Character tags, banned items and the mutation preview
 [list]
 [*]右键商品或已有的武器 / 道具（或悬停后按 [b]C[/b]，手柄 [b]R3[/b]），在图鉴里打开它。如果是已有的诅咒或机械化武器 / 道具，还会显示它们的实际强度。
 [*]角色和道具还会显示异变预览。还不能掉落异变果时，左下角提示还差几个道具。
+[*][b]DPS 变化[/b]：商品、升级、箱子里的道具显示获得后总 DPS 的变化（如“DPS +12.3%”）；武器显示它的 DPS 与总 DPS 变化（武器栏满时按合成，或替换损失最小的一把武器计算）；已有武器显示它的 DPS 与占比、回收 / 合成后的变化。按单目标的理论值计算：伤害、弹丸数、暴击、冷却与武器自带的燃烧；暂不计入造成伤害的道具与机械化。
 [/list]
 [*][b]更好的性能[/b]：大幅度优化了图鉴的打开速度，只需约 10 毫秒。
 [*]免依赖设计，支持游戏全部 13 种语言。兼容 ImprovedTooltips 和 BroEditor 等 mod。
@@ -220,6 +227,7 @@ Character tags, banned items and the mutation preview
 [*]右键跳转图鉴（关掉这个功能可以避免和其他 mod 的右键冲突；默认：开）
 [*]跳转图鉴快捷键（默认：C，手柄 R3）
 [*][b]启用异变预览[/b]： 默认（可掉落异变果时）/ 进化 <= 0 / 关
+[*]DPS 变化（商品 / 升级 / 背包）（默认开）
 [/list]
 
 [pullquote]如果你喜欢这个 mod，欢迎点赞、收藏、转发，多谢啦！有问题或建议欢迎在评论区留言！[/pullquote]

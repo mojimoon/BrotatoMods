@@ -2,6 +2,7 @@ extends "res://ui/menus/shop/item_description.gd"
 
 # BetterCodex：商店里可掉落异变果时（多人按描述所属的玩家），在道具 / 角色描述的最后加一段异变预览（ui/mutation_view.gd，与图鉴相同的显示）。
 # 行都加在效果列表里，下次 set_item 时随原版清空效果列表一起删掉。图鉴里（含暂停菜单里的图鉴）由图鉴自己的异变开关显示，这里不加。
+# 局内（商店、升级、背包弹窗）再加理论 DPS 的行（ui/dps_view.gd）：武器写在武器属性末尾，道具加一行效果。
 # ImprovedTooltips 也扩展本脚本（改写效果行的生成）；这里只在 set_item 之后追加，先后顺序都不影响。
 
 const BC_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
@@ -10,6 +11,7 @@ const BC_DIR = "res://mods-unpacked/Mojimoon-BetterCodex/"
 func set_item(item_data: ItemParentData, player_index: int, item_count: = 1) -> void:
 	.set_item(item_data, player_index, item_count)
 	_bc_add_mutation_preview(item_data, player_index)
+	load(BC_DIR + "ui/dps_view.gd").decorate(self, item_data, player_index, item_count)	# 理论 DPS（商店 / 升级 / 背包弹窗）
 
 
 func _bc_add_mutation_preview(item_data, player_index: int) -> void:

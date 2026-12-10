@@ -587,7 +587,7 @@ func _bc_apply_bar_font(t) -> void:
 
 # 设置分两组：图鉴 / 商店（组名用游戏自己的词）
 const BC_TOGGLES_CODEX = [["badge_price", "BC_BADGE_PRICE", true], ["badge_limit", "BC_BADGE_LIMIT", true], ["badge_source", "BC_BADGE_SOURCE", true], ["unlock_all", "BC_UNLOCK_ALL", false], ["char_info", "BC_CHAR_INFO", true]]
-const BC_TOGGLES_SHOP = [["shop_hint", "BC_SHOW_SHOP_HINT", true], ["right_click", "BC_RIGHT_CLICK", true]]
+const BC_TOGGLES_SHOP = [["shop_hint", "BC_SHOW_SHOP_HINT", true], ["right_click", "BC_RIGHT_CLICK", true], ["dps", "BC_DPS_SETTING", true]]
 const BC_MUT_MODES = ["default", "evo", "off"]	# 启用异变预览：默认（可掉落异变果）/ 进化 <= 0 / 关
 
 var _bc_settings_popup: PopupPanel
@@ -708,6 +708,11 @@ func _bc_on_setting(on: bool, key: String) -> void:
 		var hook = scene.get_node_or_null("BCShopHook") if scene != null else null
 		if hook != null:
 			hook.update_hint()
+	elif key == "dps":
+		var scene = Engine.get_main_loop().current_scene
+		var hook = scene.get_node_or_null("BCShopHook") if scene != null else null
+		if hook != null:
+			hook.refresh_dps()
 	elif key.begins_with("badge_"):
 		for t in _bc_tabs.values():
 			for e in t.all:

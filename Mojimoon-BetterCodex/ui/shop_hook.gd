@@ -53,6 +53,17 @@ func _on_gold_changed(_value, _player_index) -> void:
 	call_deferred("update_hint")	# 买下的道具在扣钱之后才加入背包
 
 
+# 设置“DPS 变化”切换后：商品卡片的描述重新生成（弹窗每次显示都会重新生成）
+func refresh_dps() -> void:
+	_reload_cards()
+
+
+func _reload_cards(items_only: bool = false) -> void:
+	for n in _all_nodes(shop):
+		if n is ShopItem and n.item_data != null and n.is_visible_in_tree() and (n.item_data is ItemData or not items_only):
+			n._item_description.set_item(n.item_data, n.player_index)
+
+
 func _mod():
 	return get_node_or_null("/root/ModLoader/Mojimoon-BetterCodex")
 
@@ -84,9 +95,7 @@ func update_hint() -> void:
 	hint.visible = m == null or m.settings.get("shop_hint", true)
 	# 能否掉落变了：商品卡片的描述（带不带异变预览）重新生成；弹窗每次显示都会重新生成
 	if _can_drop != null and str(preview) != _can_drop:
-		for n in _all_nodes(shop):
-			if n is ShopItem and n.item_data is ItemData and n.is_visible_in_tree():
-				n._item_description.set_item(n.item_data, n.player_index)
+		_reload_cards(true)
 	_can_drop = str(preview)
 
 

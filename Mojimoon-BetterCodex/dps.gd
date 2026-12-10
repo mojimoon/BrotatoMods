@@ -1,0 +1,287 @@
+extends Reference
+
+# 理论 DPS（单个目标）：每把武器 = 每次攻击伤害 × 弹丸数 × 暴击期望 / 每次攻击秒数 + 武器自带燃烧
+#   每次攻击伤害、暴击、冷却都取游戏自己算的当前武器属性（WeaponData.get_current_stats，与武器描述一致）；
+#   每次攻击秒数 = 游戏 tooltip 的冷却（get_cooldown_value），每 x 发一次的换弹冷却按平均摊入。
+#   不计：贯穿、弹射、爆炸范围、命中 / 击杀触发、造成伤害的道具（炮台、地雷、全局燃烧等）、临时属性。
+#
+# 买 / 回收 / 升级之后的 DPS：在沙盒里改玩家数据算一遍，再原样恢复（simulate）。
+#   不调用 RunData.add_item / add_weapon：它们会检查挑战、计入物品统计、刷新外观、发信号；
+#   这里只做影响武器属性的部分：效果 apply / unapply、套装、武器相关加成、联动属性（LinkedStats）。
+#   玩家数据的相关字段换成副本，各种缓存换成空表，结束后全部换回，不发任何信号，不触发属性面板刷新。
+
+const FPS = 60.0
+const BURN_TICK = 0.5	# unit.tscn BurningTimer.wait_time
+
+# 沙盒里会被改动的 PlayerRunData 字段（换成副本，结束后换回原对象）
+const FIELDS = ["effects", "weapons", "items", "active_sets", "active_set_effects", "unique_effects", "additional_weapon_effects", "tier_iv_weapon_effects", "tier_i_weapon_effects"]
+
+
+# 一把武器的理论 DPS（按玩家当前属性）
+static func weapon_dps(w, p: int) -> float:
+	if w == null or not w is WeaponData or w.stats == null:
+		return 0.0
+	var s = w.get_current_stats(p)
+	var dmg = float(s.damage)
+	for e in w.effects:
+		if e is CarbonBowStatEffect and e.hides_damage_scaling:	# 伤害随属性变化的武器：取范围的平均
+			var r = e.get_damage_range(w.stats, p, w._init_stats_args_data)
+			if r.size() == 2:
+				dmg = (r[0] + r[1]) / 2.0
+		elif e is PlayerHealthStatEffect and e.key == "stat_damage":
+			dmg += e.get_bonus_damage(p)
+	var n = 1
+	if s is RangedWeaponStats:
+		n = max(1, s.nb_projectiles)
+	var crit = 1.0 + clamp(s.crit_chance, 0.0, 1.0) * max(0.0, s.crit_damage - 1.0)
+	var cd = attack_seconds(s, p)
+	if cd <= 0.0:
+		return 0.0
+	return max(0.0, dmg) * n * crit / cd + burn_dps(w, s, p, 1.0 / cd)
+
+
+# 每次攻击的平均秒数（游戏 tooltip 的冷却；换弹按每 x 发一次摊入）
+static func attack_seconds(s, p: int) -> float:
+	var cd = s.get_cooldown_value(p, 1.0)
+	var x = s.additional_cooldown_every_x_shots
+	if x > 0 and s.additional_cooldown_multiplier > 0:
+		cd = (cd * (x - 1) + s.get_cooldown_value(p, s.additional_cooldown_multiplier)) / x
+	return cd
+
+
+# 武器自带的燃烧（火炬、火焰喷射器等；只有全局燃烧的武器不算，那是道具造成的伤害）：
+# 每跳伤害 / 跳间隔 × 覆盖率；覆盖率 = 每秒点燃次数 × 持续秒数（最多 100%）
+static func burn_dps(w, s, p: int, attacks_per_sec: float) -> float:
+	if RunData.get_player_effect(Keys.can_burn_enemies_hash, p) <= 0:
+		return 0.0
+	var own = w.stats.burning_data != null and not w.stats.burning_data.is_not_burning()
+	for e in w.effects:
+		if e is BurningEffect and e.burning_data != null:
+			own = true
+	var b = s.burning_data
+	if not own or b == null or b.chance <= 0 or b.damage <= 0 or b.duration <= 0:
+		return 0.0
+	var effects = RunData.get_player_effects(p)
+	var diff = (effects.get(Keys.burning_cooldown_increase_hash, 0) - effects.get(Keys.burning_cooldown_reduction_hash, 0)) / 100.0
+	var tick = max(0.1, BURN_TICK * (1.0 + diff))
+	var cover = min(1.0, min(1.0, b.chance) * attacks_per_sec * b.duration * tick)
+	return b.damage / tick * cover
+
+
+# 当前全部武器：{total, weapons: [[武器, DPS], ...]}（顺序同背包）
+static func totals(p: int) -> Dictionary:
+	var out = []
+	var total = 0.0
+	for w in RunData.get_player_weapons_ref(p):
+		var d = weapon_dps(w, p)
+		out.push_back([w, d])
+		total += d
+	return {"total": total, "weapons": out}
+
+
+static func dps_of(t: Dictionary, w) -> float:
+	for e in t.weapons:
+		if e[0] == w:
+			return e[1]
+	return 0.0
+
+
+# 假设获得 add_items（道具 / 升级，可重复）、失去 remove_items、获得 add_weapons、失去 remove_weapons 之后的 totals。
+# 玩家数据与缓存在返回前全部恢复。
+static func simulate(p: int, add_items: Array = [], remove_items: Array = [], add_weapons: Array = [], remove_weapons: Array = []) -> Dictionary:
+	var pd = RunData.players_data[p]
+	var saved = {}
+	for k in FIELDS:
+		saved[k] = pd.get(k)
+	var caches = _swap_caches(p)
+	var restores = []	# [效果, 原 base_value]：REPLACE 型效果 apply 时会改效果资源本身（商品与已有道具可能是同一个资源）
+	pd.effects = _copy_effects(saved.effects)
+	for k in FIELDS:
+		if k != "effects":
+			pd.set(k, saved[k].duplicate())
+	var weapons_changed = not add_weapons.empty() or not remove_weapons.empty()
+
+	for w in remove_weapons:
+		var i = pd.weapons.find(w)
+		if i == -1:
+			for j in pd.weapons.size():
+				if ItemService.is_same_weapon(pd.weapons[j], w):
+					i = j
+					break
+		if i == -1:
+			continue
+		pd.weapons.remove(i)
+		for e in w.effects:
+			_unapply(e, p)
+	for it in remove_items:
+		var i = pd.items.find(it)
+		if i == -1:
+			continue
+		pd.items.remove(i)
+		for e in it.effects:
+			_unapply(e, p)
+	for it in add_items:
+		if not it is UpgradeData:
+			pd.items.push_back(it)
+		for e in it.effects:
+			_apply(e, p, restores)
+	for w in add_weapons:
+		pd.weapons.push_back(w)
+		for e in w.effects:
+			_apply(e, p, restores)
+	if weapons_changed:
+		_update_sets(p, restores)
+	RunData.update_item_related_effects(p)
+	Utils.reset_stat_cache(p)
+	LinkedStats.reset_player(p)
+
+	var result = totals(p)
+
+	for k in FIELDS:
+		pd.set(k, saved[k])
+	for r in restores:
+		r[0].base_value = r[1]
+	_restore_caches(p, caches)
+	return result
+
+
+# 效果字典的副本：数组 / 字典深拷贝；会被 apply 原地修改的资源（燃烧数据、投射物效果里的武器属性）也复制一份
+static func _copy_effects(effects: Dictionary) -> Dictionary:
+	var copy = effects.duplicate(true)
+	for k in copy:
+		var v = copy[k]
+		if v is BurningData:
+			copy[k] = v.duplicate()
+		elif v is Array:
+			for i in v.size():
+				if v[i] is WeaponStats:
+					v[i] = v[i].duplicate()
+	return copy
+
+
+static func _apply(e, p: int, restores: Array) -> void:
+	if e == null:
+		return
+	if e is GainMecaPartsEffect or e is SwapMaxMinStatEffect:	# 会改玩家数据以外的东西 / 改效果资源本身；与武器 DPS 无关
+		return
+	if e is MultiplyValueEffect:	# 原版 apply 会记录统计数值
+		var effects = RunData.get_player_effects(p)
+		if effects.has(e.key_hash):
+			effects[e.key_hash] *= e.value
+		return
+	restores.push_back([e, e.base_value])
+	e.apply(p)
+
+
+static func _unapply(e, p: int) -> void:
+	if e == null or e is GainMecaPartsEffect or e is SwapMaxMinStatEffect:
+		return
+	e.unapply(p)
+
+
+# 同 RunData.update_sets，效果经由 _apply（记录要恢复的 base_value）
+static func _update_sets(p: int, restores: Array) -> void:
+	var pd = RunData.players_data[p]
+	for effect in pd.active_set_effects:
+		_unapply(effect[1], p)
+	pd.active_sets.clear()
+	pd.active_set_effects.clear()
+	var weapons = pd.weapons
+	var all_count = RunData.get_player_effect_bool(Keys.all_weapons_count_for_sets_hash, p)
+	for w in weapons:
+		for set in w.sets:
+			if all_count:
+				pd.active_sets[set.my_id_hash] = weapons.size()
+			else:
+				pd.active_sets[set.my_id_hash] = pd.active_sets.get(set.my_id_hash, 0) + 1
+	var bonus = RunData.get_player_effect(Keys.weapon_set_bonus_hash, p)
+	for key in pd.active_sets:
+		if bonus > 0:
+			pd.active_sets[key] += bonus
+		if pd.active_sets[key] >= 2:
+			var set = ItemService.get_set(key)
+			var effects = set.set_bonuses[min(pd.active_sets[key] - 2, set.set_bonuses.size() - 1)]
+			for effect in effects:
+				_apply(effect, p, restores)
+				pd.active_set_effects.push_back([key, effect])
+
+
+# 属性缓存、物品数量缓存、联动属性：换成空的，结束后换回原对象（沙盒里的 reset / clear 都作用在空表上）
+static func _swap_caches(p: int) -> Dictionary:
+	var c = {
+		"stat": Utils._stat_caches[p],
+		"nb": RunData.items_nb_cache[p], "diff": RunData.different_items_nb_cache[p], "dup": RunData.duplicate_items_cache[p],
+		"linked": LinkedStats.player_stats[p], "linked_dirty": LinkedStats.are_player_stats_dirty[p],
+		"linked_half": LinkedStats.update_for_player_every_half_sec[p],
+		"dirty": RunData._are_player_stats_dirty[p],
+	}
+	Utils._stat_caches[p] = {}
+	RunData.items_nb_cache[p] = {}
+	RunData.different_items_nb_cache[p] = {}
+	RunData.duplicate_items_cache[p] = null
+	return c
+
+
+static func _restore_caches(p: int, c: Dictionary) -> void:
+	Utils._stat_caches[p] = c.stat
+	RunData.items_nb_cache[p] = c.nb
+	RunData.different_items_nb_cache[p] = c.diff
+	RunData.duplicate_items_cache[p] = c.dup
+	LinkedStats.player_stats[p] = c.linked
+	LinkedStats.are_player_stats_dirty[p] = c.linked_dirty
+	LinkedStats.update_for_player_every_half_sec[p] = c.linked_half
+	RunData._are_player_stats_dirty[p] = c.dirty
+
+
+# 商店买武器会发生什么（同 base_shop.buy_weapon）：有空位 → 加入；没空位但能合成 → 与同名武器合成为下一级；否则买不了（null）
+# 诅咒武器合成后的诅咒强度是随机的，这里按普通的下一级算
+static func weapon_buy_plan(w, p: int):
+	if RunData.has_weapon_slot_available(w, p):
+		return {"add": [w], "remove": [], "combine": false}
+	if w.upgrades_into == null:
+		return null
+	var partner = RunData.get_combine_partner(w, p)
+	if partner == null:
+		return null
+	return {"add": [w.upgrades_into], "remove": [partner], "combine": true}
+
+
+# 没空位也不能合成时：回收一把已有武器再买（只考虑回收后真有空位的：近战 / 远程数量上限）。
+# 返回总 DPS 最高的方案（通常是最弱的那把，但也算上了套装等的变化）；锁定武器时 null
+static func weapon_replace_plan(w, p: int):
+	if RunData.get_player_effect_bool(Keys.lock_current_weapons_hash, p):
+		return null
+	var effects = RunData.get_player_effects(p)
+	var weapons = RunData.get_player_weapons_ref(p)
+	var max_type = effects[Keys.max_melee_weapons_hash] if w.type == WeaponData.Type.MELEE else effects[Keys.max_ranged_weapons_hash]
+	var same_type = 0
+	for o in weapons:
+		if o.type == w.type:
+			same_type += 1
+	var best = null
+	var seen = {}
+	for o in weapons:
+		var key = str(o.my_id_hash) + "/" + str(o.is_cursed)
+		if seen.has(key):	# 同名武器结果一样，只算一次
+			continue
+		seen[key] = true
+		if weapons.size() - 1 >= effects[Keys.weapon_slot_hash]:
+			continue
+		if same_type - (1 if o.type == w.type else 0) >= min(effects[Keys.weapon_slot_hash], max_type):
+			continue
+		if RunData.get_player_effect_bool(Keys.no_duplicate_weapons_hash, p) and o.weapon_id != w.weapon_id and RunData.get_unique_weapon_ids(p).has(w.weapon_id):
+			continue
+		var t = simulate(p, [], [], [w], [o])
+		if best == null or t.total > best.result.total:
+			best = {"add": [w], "remove": [o], "replaced": o, "result": t}
+	return best
+
+
+# 已有武器与同名武器合成（弹窗的合成按钮）
+static func weapon_combine_plan(w, p: int):
+	if w.upgrades_into == null or not RunData.can_combine(w, p):
+		return null
+	var partner = RunData.get_combine_partner(w, p)
+	if partner == null:
+		return null
+	return {"add": [w.upgrades_into], "remove": [w, partner], "combine": true}

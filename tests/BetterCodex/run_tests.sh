@@ -60,12 +60,18 @@ if [ "$SEL" = "normal" ] || [ "$SEL" = "all" ]; then
 	run normal || STATUS=1
 fi
 if [ "$SEL" = "compat" ] || [ "$SEL" = "all" ]; then
-	if [ ! -f "$IT_ZIP" ] || [ ! -f "$RF_ZIP" ]; then echo "compat: zip not found (IT=$IT_ZIP RF=$RF_ZIP)"; exit 1; fi
-	echo "compat: $(basename "$IT_ZIP") + $(basename "$RF_ZIP")"
+	if [ ! -f "$IT_ZIP" ]; then echo "compat: zip not found (IT=$IT_ZIP)"; exit 1; fi
 	TMPZ=$(mktemp -d)
 	unzip -q "$IT_ZIP" -d "$TMPZ"
-	unzip -q -o "$RF_ZIP" -d "$TMPZ"
-	cp -r "$TMPZ/mods-unpacked/$IT" "$TMPZ/mods-unpacked/$RF" "$PROJECT/mods-unpacked/"
+	cp -r "$TMPZ/mods-unpacked/$IT" "$PROJECT/mods-unpacked/"
+	if [ -f "$RF_ZIP" ]; then	# ItemRefund 没订阅时只测 ImprovedTooltips
+		unzip -q -o "$RF_ZIP" -d "$TMPZ"
+		cp -r "$TMPZ/mods-unpacked/$RF" "$PROJECT/mods-unpacked/"
+		export BC_RF=1
+		echo "compat: $(basename "$IT_ZIP") + $(basename "$RF_ZIP")"
+	else
+		echo "compat: $(basename "$IT_ZIP") (ItemRefund zip not found: skipped)"
+	fi
 	rm -rf "$TMPZ"
 	run compat || STATUS=1
 	rm -rf "$PROJECT/mods-unpacked/$IT" "$PROJECT/mods-unpacked/$RF"
