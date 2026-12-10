@@ -4,9 +4,9 @@ extends Reference
 # with_later：另外列出异变不足阈值、到阈值才能复制的效果（“异变不足 (X/阈值)”）
 # 商店描述按设置“显示风格”：旧版 = build（区块，效果行不动）；标准 / 简洁 = annotate：
 #   标准：分割线后的“异变可复制”区块保留；“可清除”改为标在原效果行末尾的括号里
-#   简洁：不加区块，原效果行末尾标“(可复制)”“(可清除)”“(X/阈值)”
+#   简洁：不加区块，原效果行末尾标“(可复制)”“(可清除)”“(异变不足)”（到阈值才能复制）
 #   设置“异变显示不可复制 / 清除”：另外标“(异变不可复制 / 不可复制)”“(不可清除)”（不可清除只标负面效果：只有负面效果会被清除）
-#   可复制、可清除为绿色，其余灰色
+#   可复制、可清除为异变绿（MUTANT_COLOR），其余灰色
 
 const Preview = preload("res://mods-unpacked/Mojimoon-BetterCodex/preview.gd")
 const EFFECT_LINE = preload("res://items/global/effect_line.tscn")
@@ -66,7 +66,7 @@ static func annotate(desc, item, evolution: int, player_index: int, mode: String
 	var box = desc.get_effects()
 	var info = Preview.mutation(item, evolution, true, player_index)
 	var pairs = _effect_lines(desc, box, item, info, player_index)	# 先记下原效果行（区块里的复制效果行不标）
-	var pos = "#" + ProgressData.settings.color_positive
+	var pos = "#" + MUTANT_COLOR.to_html(false)	# 与“异变可复制”区块同一种异变绿
 	var dim = "#" + DIM_COLOR.to_html(false)
 	var tr = TranslationServer
 	for pair in pairs:
@@ -79,7 +79,7 @@ static func annotate(desc, item, evolution: int, player_index: int, mode: String
 			if st.copy == "yes":
 				tags.push_back([tr.translate("BC_MUT_TAG_COPY"), pos])
 			elif st.copy == "later":
-				tags.push_back(["%d/%d" % [evolution, Preview.mut_threshold()], dim])
+				tags.push_back([tr.translate("BC_MUT_TAG_LOW"), dim])	# 到阈值才能复制
 			elif show_no:
 				tags.push_back([tr.translate("BC_MUT_TAG_NO_COPY"), dim])
 		elif show_no and st.copy == "no":

@@ -1089,7 +1089,7 @@ func test_mutation_annotate():
 	var rem = TranslationServer.translate("BC_MUT_TAG_REMOVE")
 	var no_copy = TranslationServer.translate("BC_MUT_TAG_NO_COPY")
 	var no_copy_long = TranslationServer.translate("BC_MUT_TAG_NO_COPY_LONG")
-	var green = "[color=#" + ProgressData.settings.color_positive + "]("
+	var green = "[color=#" + View.MUTANT_COLOR.to_html(false) + "]("
 	for mode in ["detail", "brief"]:
 		for show_no in [false, true]:
 			desc.set_item(pick, 0)
