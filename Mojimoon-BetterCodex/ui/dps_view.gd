@@ -2,7 +2,7 @@ extends Reference
 
 # DPS 变化的显示（设置“DPS 变化”，默认开）。计算在 dps.gd（理论值：武器自己的 DPS 只作比较用，变化都按百分比显示）。
 #   商店商品 / 升级 / 箱子里的道具（获得）：道具、升级 → “DPS：+x%”；武器 → 武器属性末尾（见 weapon_gain_text）
-#   背包里已有的（弹窗）：武器 → “DPS：58.2（占 x%）”“合成 DPS：+x%”；道具 → “回收 DPS：-x%”（回收 / 合成用游戏自己的词）
+#   背包里已有的（弹窗）：武器 → “DPS：58.2 (x%)”（x% = 占总 DPS 的比例）“合成 DPS：+x%”；道具 → “回收 DPS：-x%”（回收 / 合成用游戏自己的词）
 # 只在局内（商店 / 战斗场景）显示；图鉴、选择界面不显示；DPS 不变的道具不加行。
 # 机械化的物品照常显示（未选的两个机械化属性不计入）；机械化升级时的属性选择 / 升级预览不显示（预览是未拥有的副本，空间也不够）。
 
@@ -89,7 +89,7 @@ static func weapon_gain_text(w, p: int) -> String:
 	return _stat(_t("BC_DPS_REPLACE").format([rep.replaced.get_name_text()]) + " " + _t("BC_DPS"), change(base.total, rep.result.total))
 
 
-# 已有武器：DPS 与占总 DPS 的比例（回收就是失去这部分，不另列），能合成时合成后的变化
+# 已有武器：“DPS：11 (21.2%)” = DPS 与占总 DPS 的比例（回收就是失去这部分，不另列），能合成时合成后的变化
 static func weapon_owned_text(w, p: int) -> String:
 	if not RunData.get_player_weapons_ref(p).has(w):
 		return ""
@@ -97,7 +97,7 @@ static func weapon_owned_text(w, p: int) -> String:
 	if base.total <= 0:
 		return ""
 	var own = DPS.dps_of(base, w)
-	var text = _stat(_t("BC_DPS"), fmt(own) + _paren(_t("BC_DPS_SHARE").format([pct_text(own / base.total * 100.0)])))
+	var text = _stat(_t("BC_DPS"), fmt(own) + _paren(pct_text(own / base.total * 100.0)))
 	var plan = DPS.weapon_combine_plan(w, p)
 	if plan != null:
 		var combined = DPS.simulate(p, [], [], plan.add, plan.remove)
@@ -141,11 +141,8 @@ static func _stat(label: String, value: String) -> String:
 	return _t("STAT_FORMATTED").format(["[color=" + LABEL_COLOR + "]" + label + "[/color]", value])
 
 
-# 括号：中文 / 日文用全角
+# 括号：各语言统一用半角
 static func _paren(text: String) -> String:
-	var loc = TranslationServer.get_locale()
-	if loc.begins_with("zh") or loc.begins_with("ja"):
-		return "（" + text + "）"
 	return " (" + text + ")"
 
 

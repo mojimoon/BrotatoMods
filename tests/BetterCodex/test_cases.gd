@@ -1295,7 +1295,7 @@ func test_dps_shop_ui():
 		_check(m._kept.has(DIR + "ui/dps_view.gd"), "dps script kept loaded (no recompiling per description)")
 		_check(_dps_line(cards[0]._item_description).find("+") >= 0, "positive change: " + _dps_line(cards[0]._item_description))
 		var wtext = cards[1]._item_description.get_weapon_stats().bbcode_text
-		_check(wtext.find(View._stat(dps_word, "")) >= 0 and wtext.find(View._paren("[color=#").trim_suffix(")").trim_suffix("）")) >= 0, "weapon card: own dps (total change): " + wtext.right(max(0, wtext.length() - 80)))
+		_check(wtext.find(View._stat(dps_word, "")) >= 0 and wtext.find(" ([color=#") >= 0, "weapon card: own dps (total change): " + wtext.right(max(0, wtext.length() - 80)))
 		# 关掉设置：卡片刷新后没有
 		m.settings["dps"] = false
 		shop.get_node("BCShopHook").refresh_dps()
@@ -1316,7 +1316,7 @@ func test_dps_shop_ui():
 		yield(_wait(3), "completed")
 		var desc = _desc_in(popup)
 		var text = desc.get_weapon_stats().bbcode_text if desc != null else ""
-		_check(text.find(TranslationServer.translate("BC_DPS_SHARE").format(["50%"])) >= 0, "share 50%: " + text.right(max(0, text.length() - 200)))
+		_check(text.find(View._stat(dps_word, "")) >= 0 and text.find(" (50%)") >= 0, "share 50%: " + text.right(max(0, text.length() - 200)))
 		_check(text.find(TranslationServer.translate("MENU_RECYCLE")) == -1, "no recycle line for weapons (that is the share)")
 		_check(text.find(View._stat(TranslationServer.translate("MENU_COMBINE") + " " + dps_word, "")) >= 0, "combine line")
 		popup.hide()
