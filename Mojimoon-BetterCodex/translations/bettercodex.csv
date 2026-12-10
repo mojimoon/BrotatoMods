@@ -94,7 +94,6 @@ BC_OFF,关,Off,Désactivé,オフ,끔,關,Выкл.,Wył.,Desactivado,Desligado,
 BC_DPS,DPS,DPS,DPS,DPS,DPS,DPS,DPS,DPS,DPS,DPS,DPS,DPS,DPS
 BC_DPS_SETTING,DPS 变化（商品 / 升级 / 背包）,"DPS change (shop, upgrades, inventory)","Variation du DPS (boutique, améliorations, inventaire)",DPS変化（商品 / アップグレード / 所持品）,"DPS 변화 (상점, 업그레이드, 인벤토리)",DPS 變化（商品 / 升級 / 背包）,"Изменение DPS (магазин, улучшения, инвентарь)","Zmiana DPS (sklep, ulepszenia, ekwipunek)","Cambio de DPS (tienda, mejoras, inventario)","Mudança de DPS (loja, melhorias, inventário)","DPS-Änderung (Shop, Upgrades, Inventar)","DPS değişimi (mağaza, yükseltmeler, envanter)","Variazione DPS (negozio, potenziamenti, inventario)"
 BC_DPS_REPLACE,替换 {0},Replace {0},Remplacer {0},{0} と入れ替え,{0} 교체,替換 {0},Заменить {0},Zamień {0},Reemplazar {0},Substituir {0},{0} ersetzen,{0} yerine,Sostituisci {0}
-BC_BRIEF,简洁,Compact,Compact,簡潔,간결,簡潔,Кратко,Zwięźle,Compacto,Compacto,Kompakt,Kısa,Compatto
 BC_MUT_SHOW_NO,显示不可复制 / 清除,Also mark what can't be copied / removed,Indiquer aussi ce qui n'est pas copiable / retirable,コピー / 除去できないものも表示,복사 / 제거 불가도 표시,顯示不可複製 / 清除,Отмечать и то, что нельзя скопировать / убрать,Oznacz też to, czego nie można skopiować / usunąć,Marcar también lo que no se puede copiar / quitar,Marcar também o que não pode ser copiado / removido,Auch nicht Kopierbares / Entfernbares markieren,Kopyalanamayan / kaldırılamayanları da göster,Segna anche ciò che non si può copiare / rimuovere
 BC_MUT_TAG_COPY,可复制,Copyable,Copiable,コピー可,복사 가능,可複製,Копируется,Kopiowalne,Copiable,Copiável,Kopierbar,Kopyalanabilir,Copiabile
 BC_MUT_TAG_NO_COPY,不可复制,Not copyable,Non copiable,コピー不可,복사 불가,不可複製,Не копируется,Niekopiowalne,No copiable,Não copiável,Nicht kopierbar,Kopyalanamaz,Non copiabile
@@ -103,7 +102,8 @@ BC_MUT_TAG_REMOVE,可清除,Removable,Retirable,除去可,제거 가능,可清�
 BC_MUT_TAG_NO_REMOVE,不可清除,Not removable,Non retirable,除去不可,제거 불가,不可清除,Не убирается,Nieusuwalne,No eliminable,Não removível,Nicht entfernbar,Kaldırılamaz,Non rimovibile
 BC_MUT_STYLE,显示风格,Style,Style,表示スタイル,표시 방식,顯示風格,Стиль,Styl,Estilo,Estilo,Stil,Stil,Stile
 BC_MUT_LEGACY,兼容,Compatible,Compatible,互換,호환,兼容,Совместимый,Zgodny,Compatible,Compatível,Kompatibel,Uyumlu,Compatibile
-BC_MUT_STANDARD,标准,Standard,Standard,標準,표준,標準,Стандарт,Standardowy,Estándar,Padrão,Standard,Standart,Standard
+BC_MUT_STANDARD,默认,Standard,Standard,標準,표준,預設,Стандартный,Standardowy,Estándar,Padrão,Standard,Standart,Standard
+BC_BRIEF,简洁,Concise,Concise,簡潔,간결,簡潔,Краткий,Zwięzły,Conciso,Conciso,Kompakt,Kısa,Sintetico
 BC_MUT_WHEN,显示条件,Show when,Afficher si,表示条件,표시 조건,顯示條件,Показывать,Pokazuj gdy,Mostrar si,Mostrar quando,Anzeigen wenn,Gösterim koşulu,Mostra quando
 BC_MUT_WHEN_FRUIT,可异变,Mutation possible,Mutation possible,変異可能,변이 가능,可異變,Мутация возможна,Mutacja możliwa,Mutación posible,Mutação possível,Mutation möglich,Mutasyon mümkün,Mutazione possibile
 BC_MUT_TAG_LOW,异变不足,Mutation too low,Mutation insuffisante,変異不足,변이 부족,異變不足,Мало мутации,Za mało mutacji,Mutación insuficiente,Mutação insuficiente,Zu wenig Mutation,Mutasyon yetersiz,Mutazione insufficiente
