@@ -72,7 +72,7 @@ static func _add_line(desc, text: String) -> void:
 
 
 # 买武器：有空位 → “DPS：18.1 (+34.7%)”（这把武器加入后的 DPS、总 DPS 变化）；没空位能合成 → “合成 DPS：+x%”；
-# 都不行 → “替换 某武器 DPS：+x%”（回收一把已有武器再买，取总 DPS 最高的那把）
+# 都不行 → “替换 某武器 DPS：+x%”（回收 DPS 最低的两把之一再买，取总 DPS 更高的）
 static func weapon_gain_text(w, p: int) -> String:
 	var base = DPS.totals(p)
 	if base.total <= 0:	# 还没有武器：只显示这把的 DPS
@@ -83,7 +83,7 @@ static func weapon_gain_text(w, p: int) -> String:
 		return _stat(_t("BC_DPS"), fmt(DPS.dps_of(after, w)) + _paren(change(base.total, after.total)))
 	if plan != null:
 		return _stat(_t("MENU_COMBINE") + " " + _t("BC_DPS"), change(base.total, DPS.simulate(p, [], [], plan.add, plan.remove).total))
-	var rep = DPS.weapon_replace_plan(w, p)
+	var rep = DPS.weapon_replace_plan(w, p, base)
 	if rep == null:
 		return ""
 	return _stat(_t("BC_DPS_REPLACE").format([rep.replaced.get_name_text()]) + " " + _t("BC_DPS"), change(base.total, rep.result.total))

@@ -1292,6 +1292,7 @@ func test_dps_shop_ui():
 		cards[1].set_shop_item(_weapon("weapon_pistol_1"), 3)
 		yield(_wait(2), "completed")
 		_check(_dps_line(cards[0]._item_description) != "", "item card has dps line")
+		_check(m._kept.has(DIR + "ui/dps_view.gd"), "dps script kept loaded (no recompiling per description)")
 		_check(_dps_line(cards[0]._item_description).find("+") >= 0, "positive change: " + _dps_line(cards[0]._item_description))
 		var wtext = cards[1]._item_description.get_weapon_stats().bbcode_text
 		_check(wtext.find(View._stat(dps_word, "")) >= 0 and wtext.find(View._paren("[color=#").trim_suffix(")").trim_suffix("）")) >= 0, "weapon card: own dps (total change): " + wtext.right(max(0, wtext.length() - 80)))
@@ -1413,7 +1414,7 @@ func test_dps_battle_upgrade():
 	player.disable_hurtbox()
 	RunData.add_xp(int(RunData.get_next_level_xp_needed(0)) + 1, 0)
 	yield(_wait(2), "completed")
-	main._wave_timer.start(0.2)
+	main._wave_timer.start(1.5)	# 太短时 ImprovedTooltips 的波次统计会除以 0
 	var ui = null
 	for i in 600:
 		yield(tree, "idle_frame")

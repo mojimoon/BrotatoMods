@@ -247,34 +247,51 @@ static func weapon_buy_plan(w, p: int):
 
 
 # 没空位也不能合成时：回收一把已有武器再买（只考虑回收后真有空位的：近战 / 远程数量上限）。
-# 返回总 DPS 最高的方案（通常是最弱的那把，但也算上了套装等的变化）；锁定武器时 null
-static func weapon_replace_plan(w, p: int):
+# 只试 DPS 最低的两把（不同的武器各算一次；最好的替换几乎总在其中，套装变化也算在模拟里），每把一次模拟约 1.5 ms；
+# 返回总 DPS 最高的方案；锁定武器时 null
+const REPLACE_CANDIDATES = 2
+
+
+static func weapon_replace_plan(w, p: int, base = null):
 	if RunData.get_player_effect_bool(Keys.lock_current_weapons_hash, p):
 		return null
 	var effects = RunData.get_player_effects(p)
 	var weapons = RunData.get_player_weapons_ref(p)
+	if weapons.size() - 1 >= effects[Keys.weapon_slot_hash]:
+		return null
+	if base == null:
+		base = totals(p)
 	var max_type = effects[Keys.max_melee_weapons_hash] if w.type == WeaponData.Type.MELEE else effects[Keys.max_ranged_weapons_hash]
 	var same_type = 0
 	for o in weapons:
 		if o.type == w.type:
 			same_type += 1
+	var no_dup = RunData.get_player_effect_bool(Keys.no_duplicate_weapons_hash, p) and RunData.get_unique_weapon_ids(p).has(w.weapon_id)
+	var ranked = base.weapons.duplicate()
+	ranked.sort_custom(DpsSorter, "ascending")
+	var tried = {}
 	var best = null
-	var seen = {}
-	for o in weapons:
+	for e in ranked:
+		if tried.size() >= REPLACE_CANDIDATES:
+			break
+		var o = e[0]
 		var key = str(o.my_id_hash) + "/" + str(o.is_cursed)
-		if seen.has(key):	# 同名武器结果一样，只算一次
-			continue
-		seen[key] = true
-		if weapons.size() - 1 >= effects[Keys.weapon_slot_hash]:
+		if tried.has(key):	# 同名武器结果一样
 			continue
 		if same_type - (1 if o.type == w.type else 0) >= min(effects[Keys.weapon_slot_hash], max_type):
 			continue
-		if RunData.get_player_effect_bool(Keys.no_duplicate_weapons_hash, p) and o.weapon_id != w.weapon_id and RunData.get_unique_weapon_ids(p).has(w.weapon_id):
+		if no_dup and o.weapon_id != w.weapon_id:
 			continue
+		tried[key] = true
 		var t = simulate(p, [], [], [w], [o])
 		if best == null or t.total > best.result.total:
 			best = {"add": [w], "remove": [o], "replaced": o, "result": t}
 	return best
+
+
+class DpsSorter:
+	static func ascending(a, b) -> bool:
+		return a[1] < b[1]
 
 
 # 已有武器与同名武器合成（弹窗的合成按钮）

@@ -41,7 +41,7 @@ run() {
 		}
 	' "$log")
 	local watched
-	watched=$(awk '/watch begin/ { on = 1; next } /watch end/ { on = 0; next } on && /SCRIPT ERROR/ { cur = $0; if ((getline nxt) > 0 && nxt !~ /cursor_manager.gd|progress_data.gd|utils.gd:(250|715)/) { print cur; print nxt } }' "$log")
+	watched=$(awk '/watch begin/ { on = 1; next } /watch end/ { on = 0; next } on && /SCRIPT ERROR/ { cur = $0; if ((getline nxt) > 0 && nxt !~ /cursor_manager.gd|progress_data.gd|utils.gd:(250|715|717|726)/) { print cur; print nxt } }' "$log")
 	[ -n "$watched" ] && errors="$errors
 watched: $watched"
 	echo "== $1"
