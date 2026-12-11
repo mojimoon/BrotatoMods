@@ -1864,3 +1864,41 @@ func test_dps_neutral_with_stale_links():
 				bad.push_back(u.my_id + " " + View.item_gain_text(u, 0))
 		_check(bad.empty(), "%s: neutral upgrades show nothing: %s" % [ch, str(bad.slice(0, 3))])
 	_setup_player()
+
+
+# 基准缓存：数据不变时同一个界面的各描述共用一次计算；获得道具 / 武器、材料变化后重新计算，结果与不缓存时一致
+func test_dps_baseline_cache():
+	var Dps = load(DIR + "dps.gd")
+	_dps_weapons(["weapon_pistol_1", "weapon_knife_1"])
+	m.dps_baseline_cache.clear()
+	var a = Dps.baseline(0)
+	_check(Dps.baseline(0) == a, "same state: cached result reused")
+	var changes = [
+		["add item", funcref(self, "_cache_add_item")],
+		["add weapon", funcref(self, "_cache_add_weapon")],
+		["gold", funcref(self, "_cache_gold")],
+		["stat", funcref(self, "_cache_stat")],
+	]
+	for ch in changes:
+		var before = Dps.baseline(0)
+		ch[1].call_func()
+		var after = Dps.baseline(0)
+		_check(after != before, ch[0] + ": recomputed")
+		_check(abs(after.total - Dps.simulate(0).total) < 0.0001, ch[0] + ": same as uncached")
+	_setup_player()
+
+
+func _cache_add_item():
+	RunData.add_item(_item("item_coffee"), 0)
+
+
+func _cache_add_weapon():
+	RunData.add_weapon(_weapon("weapon_smg_1"), 0)
+
+
+func _cache_gold():
+	RunData.players_data[0].gold += 100
+
+
+func _cache_stat():
+	_set_stat(Keys.stat_ranged_damage_hash, 7)

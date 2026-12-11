@@ -117,8 +117,30 @@ static func totals(p: int) -> Dictionary:
 
 # 比较的基准：与 simulate 同样重新计算（缓存与联动属性），只是不做改动。
 # 直接用 totals 不行：联动属性（如“每 25 材料 +1% 伤害”）在商店里不随材料实时刷新，沙盒里重新算后两边不一致，无关的升级也会显示 ±x%
+# 同一个界面上各描述的基准相同：按玩家缓存在 mod 节点上，签名（计算会读到的数据）不变就直接用（签名约 0.002 ms，基准约 0.6~1.5 ms）。
+# 买 / 卖后商店在同一帧里刷新卡片，所以不能按帧缓存，要看数据本身
 static func baseline(p: int) -> Dictionary:
-	return simulate(p)
+	var m = Engine.get_main_loop().root.get_node_or_null("ModLoader/Mojimoon-BetterCodex")
+	if m == null:
+		return simulate(p)
+	var sig = _signature(p)
+	var c = m.dps_baseline_cache.get(p)
+	if c != null and c[0] == sig:
+		return c[1]
+	var r = simulate(p)
+	m.dps_baseline_cache[p] = [sig, r]
+	return r
+
+
+# simulate 会读到的玩家数据与全局状态（联动属性用到材料、生命、场上敌人 / 树等）
+static func _signature(p: int) -> int:
+	var pd = RunData.players_data[p]
+	var ws = []
+	for w in pd.weapons:
+		ws.push_back([w.get_instance_id(), w.stats.get_instance_id() if w.stats != null else 0, w.effects.hash(), w.tier])
+	return [pd.effects.hash(), ws, pd.items.hash(), pd.active_sets.hash(), pd.gold, pd.current_health, pd.current_level,
+		TempStats.player_stats[p].hash(), RunData.current_wave, RunData.wave_in_progress,
+		RunData.current_living_enemies, RunData.current_burning_enemies, RunData.current_living_trees].hash()
 
 
 static func dps_of(t: Dictionary, w) -> float:
