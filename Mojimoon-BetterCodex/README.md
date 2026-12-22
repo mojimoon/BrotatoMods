@@ -32,7 +32,7 @@
 - **Better character info** on the weapon / difficulty selection screen: preferred tags, banned items and a mutation preview; click one to view the item in the codex.
 - **Better shop**:
   - Right-click an item or weapon (or hover it and press **C**, gamepad **R3**) to open it in the codex. If an owned cursed or mecha item or weapon is opened, it also shows its actual strength.
-  - Mutation preview is appended to descriptions of the character and items. If mutation fruits cannot drop yet, a hint in the bottom-left corner shows how many more items are needed.
+  - Mutation preview is appended to descriptions of the character and items. If Mutagens cannot drop yet, a hint in the bottom-left corner shows how many more items are needed.
   - **DPS change**: preview how much items, combining/upgrading weapons and upgrades change your total DPS. Supports co-op!
 - **Better performance**: reduces the codex opening time to about 10 ms.
 - Dependency-free. Supports all 13 game languages. Compatible with mods like ImprovedTooltips and BroEditor.
@@ -53,7 +53,7 @@ You can also click **Settings** in the item / weapon codex to customize your exp
 - **Mutation preview** (shop descriptions):
   - Mutation preview (default: on)
   - Style: compatible (separate sections, works with other tooltip mods) / standard (copyable section, "(removable)" after the effect) / compact (tags after each effect) (default: standard)
-  - Show when: mutation possible (mutation fruits can drop) / evolution <= 0 (default: mutation possible)
+  - Show when: mutation possible (Mutagens can drop) / evolution <= 0 (default: mutation possible)
   - Also mark what can't be copied / removed (default: off)
 - **Co-op** (only in co-op runs; turned-off features do no work):
   - Jump to codex with right-click / hotkey (default: off, co-op changes the key bindings)
@@ -88,7 +88,7 @@ If you like this mod, please consider liking, favoriting and sharing it, thank y
 [*][b]Better shop[/b]:
 [list]
 [*]Right-click an item or weapon (or hover it and press [b]C[/b], gamepad [b]R3[/b]) to open it in the codex. If an owned cursed or mecha item or weapon is opened, it also shows its actual strength.
-[*]Mutation preview is appended to descriptions of the character and items. If mutation fruits cannot drop yet, a hint in the bottom-left corner shows how many more items are needed.
+[*]Mutation preview is appended to descriptions of the character and items. If Mutagens cannot drop yet, a hint in the bottom-left corner shows how many more items are needed.
 [*][b]DPS change[/b]: preview how much items, combining/upgrading weapons and upgrades change your total DPS. Supports co-op!
 [/list]
 [*][b]Better performance[/b]: reduces the codex opening time to about 10 ms.
@@ -115,7 +115,7 @@ You can also click [b]Settings[/b] in the item / weapon codex to customize your 
 [list]
 [*]Mutation preview (default: on)
 [*]Style: compatible (separate sections, works with other tooltip mods) / standard (copyable section, "(removable)" after the effect) / compact (tags after each effect) (default: standard)
-[*]Show when: mutation possible (mutation fruits can drop) / evolution <= 0 (default: mutation possible)
+[*]Show when: mutation possible (Mutagens can drop) / evolution <= 0 (default: mutation possible)
 [*]Also mark what can't be copied / removed (default: off)
 [/list]
 [*][b]Co-op[/b] (only in co-op runs; turned-off features do no work):
@@ -180,7 +180,7 @@ Character tags, banned items and the mutation preview
 - **更好的角色信息**：武器 / 难度选择界面显示当前角色的偏好标签、禁用道具和异变预览，点击即打开图鉴并筛选。
 - **更好的商店**：
   - 右键商品或已有的武器 / 道具（或悬停后按 **C**，手柄 **R3**），在图鉴里打开它。如果是已有的诅咒或机械化武器 / 道具，还会显示它们的实际强度。
-  - 角色和道具还会显示异变预览。还不能掉落异变果时，左下角提示还差几个道具。
+  - 角色和道具还会显示异变预览。还不能掉落诱变剂时，左下角提示还差几个道具。
   - **DPS 变化**：预览道具、合成 / 升级武器和升级选择属性的 DPS 影响。支持多人模式！
 - **更好的性能**：大幅度优化了图鉴的打开速度，只需约 10 毫秒。
 - 免依赖设计，支持游戏全部 13 种语言。兼容 ImprovedTooltips 和 BroEditor 等 mod。
@@ -201,7 +201,7 @@ Character tags, banned items and the mutation preview
 - **异变预览**（商店描述）：
   - 异变预览（默认开）
   - 显示风格：兼容（单独的区块，兼容其他修改 tooltip 的 mod）/ 标准（可复制区块，效果末尾标“(可清除)”）/ 简洁（效果末尾标注）（默认标准）
-  - 显示条件：可异变（可掉落异变果时）/ 进化 <= 0（默认可异变）
+  - 显示条件：可异变（可掉落诱变剂时）/ 进化 <= 0（默认可异变）
   - 显示不可复制 / 清除（默认关）
 - **合作**（仅多人局；关掉的功能不做任何计算）：
   - 快捷键跳转图鉴（默认关，多人会改变键位）
@@ -235,7 +235,7 @@ Character tags, banned items and the mutation preview
 [*][b]更好的商店[/b]：
 [list]
 [*]右键商品或已有的武器 / 道具（或悬停后按 [b]C[/b]，手柄 [b]R3[/b]），在图鉴里打开它。如果是已有的诅咒或机械化武器 / 道具，还会显示它们的实际强度。
-[*]角色和道具还会显示异变预览。还不能掉落异变果时，左下角提示还差几个道具。
+[*]角色和道具还会显示异变预览。还不能掉落诱变剂时，左下角提示还差几个道具。
 [*][b]DPS 变化[/b]：预览道具、合成 / 升级武器和升级选择属性的 DPS 影响。支持多人模式！
 [/list]
 [*][b]更好的性能[/b]：大幅度优化了图鉴的打开速度，只需约 10 毫秒。
@@ -264,7 +264,7 @@ Character tags, banned items and the mutation preview
 [list]
 [*]异变预览（默认开）
 [*]显示风格：兼容（单独的区块，兼容其他修改 tooltip 的 mod）/ 标准（可复制区块，效果末尾标“(可清除)”）/ 简洁（效果末尾标注）（默认标准）
-[*]显示条件：可异变（可掉落异变果时）/ 进化 <= 0（默认可异变）
+[*]显示条件：可异变（可掉落诱变剂时）/ 进化 <= 0（默认可异变）
 [*]显示不可复制 / 清除（默认关）
 [/list]
 [*][b]合作[/b]（仅多人局；关掉的功能不做任何计算）：

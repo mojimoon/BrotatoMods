@@ -312,12 +312,13 @@ static func weapon_buy_plan(w, p: int):
 
 # 没空位也不能合成时：回收一把已有武器再买（只考虑回收后真有空位的：近战 / 远程数量上限）。
 # 只试 DPS 最低的两把（不同的武器各算一次；最好的替换几乎总在其中，套装变化也算在模拟里），每把一次模拟约 1.5 ms；
-# 返回总 DPS 最高的方案；锁定武器时 null
+# 返回总 DPS 最高的方案；锁定武器时 null（穴居人除外）
 const REPLACE_CANDIDATES = 2
 
 
 static func weapon_replace_plan(w, p: int, base = null):
-	if RunData.get_player_effect_bool(Keys.lock_current_weapons_hash, p):
+	# 锁定武器（结）时不能回收；穴居人例外：1.2.0.8 起仍可烧毁武器
+	if RunData.get_player_effect_bool(Keys.lock_current_weapons_hash, p) and not RunData.get_player_effect_bool(Keys.fog_of_war_permanent_hash, p):
 		return null
 	var effects = RunData.get_player_effects(p)
 	var weapons = RunData.get_player_weapons_ref(p)

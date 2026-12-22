@@ -168,7 +168,7 @@ static func fruit_text(p: int = 0) -> String:
 	var dual = RunData.is_dual_evolution(p)
 	if not dual and (RunData.is_meca_only(p) or RunData.get_player_effect(Keys.stat_evolution_hash, p) > ItemService.EVOLUTION_CAMP_LOCK_THRESHOLD):
 		return ""
-	var name = TranslationServer.translate(d.mutation_fruit.name)
+	var name = TranslationServer.translate(d.mutation_fruit.name).strip_edges()	# 1.2.0.8 部分语言的译名末尾带空格
 	var count = fruit_count()
 	if count >= d.mutation_fruit_min_items:
 		return TranslationServer.translate("BC_FRUIT_YES").format([name])

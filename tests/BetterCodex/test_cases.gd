@@ -651,6 +651,7 @@ func test_fruit_hint() -> void:
 	for id in ["item_alien_eyes", "item_baby_elephant", "item_coffee"]:
 		RunData.add_item(_item(id), 0)
 	_check(Hook.fruit_text() != "" and Hook.fruit_text().find("/3") < 0, "can drop: " + Hook.fruit_text())
+	_check(Hook.fruit_text().find("  ") < 0 and Hook.fruit_text().strip_edges() == Hook.fruit_text(), "no stray spaces: [" + Hook.fruit_text() + "]")
 	_set_stat(Keys.stat_evolution_hash, 10)
 	_eq(Hook.fruit_text(), "", "meca route hides")
 	_set_stat(Keys.stat_evolution_hash, 0)
@@ -1902,3 +1903,41 @@ func _cache_gold():
 
 func _cache_stat():
 	_set_stat(Keys.stat_ranged_damage_hash, 7)
+
+
+# 锁定武器（结）时没有替换方案；同时是穴居人（1.2.0.8 起可以烧毁武器）时有
+func test_dps_replace_locked() -> void:
+	var DPS = load(DIR + "dps.gd")
+	_setup_player()
+	var effects = RunData.players_data[0].effects
+	RunData.add_weapon(_weapon("weapon_pistol_1"), 0)
+	RunData.add_weapon(_weapon("weapon_pistol_1"), 0)
+	effects[Keys.weapon_slot_hash] = 2
+	var w = _weapon("weapon_smg_1")
+	_check(DPS.weapon_replace_plan(w, 0) != null, "replace plan when not locked")
+	effects[Keys.lock_current_weapons_hash] = 1
+	_check(DPS.weapon_replace_plan(w, 0) == null, "no replace plan when locked")
+	effects[Keys.fog_of_war_permanent_hash] = 1
+	_check(DPS.weapon_replace_plan(w, 0) != null, "caveman can still burn locked weapons")
+	_setup_player()
+
+
+# 1.2.0.8 原版图鉴的“机制”标签页：首次打开与快速重开后都能用
+func test_codex_mechanics_tab():
+	if not "codex_mechanics" in ItemService:
+		return
+	var codex = yield(_open_codex(), "completed")
+	var tabs = codex.get_node("root/BetterTabContainer")
+	for i in 2:
+		tabs._change_tab(4)
+		yield(_wait(2), "completed")
+		_check(codex.get_node("root/BetterTabContainer/TabContainer/tab_codex_mechanism").is_visible_in_tree(), "mechanics tab shown")
+		var buttons = codex.inventory_codex_mechanism_primary.get_children() + codex.inventory_codex_mechanism_misc.get_children() + codex.inventory_codex_mechanism_endless.get_children()
+		_eq(buttons.size(), ItemService.codex_mechanics.size(), "all mechanics listed")
+		for b in [buttons[0], buttons[buttons.size() - 1]]:
+			b.pressed = true
+			_eq(codex.codex_mechanism_description.codex_mechanic, b.get_meta("codex_mechanism"), "description follows the button")
+		codex.hide()
+		codex._pop()	# 第二次：快速重开（不重建）
+		yield(_wait(2), "completed")
+	_close(codex)
